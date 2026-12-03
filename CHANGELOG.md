@@ -4,6 +4,8 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **CLAUDE.md trimmed from 532 to 135 lines.** The legacy app-builder project file (build prompts, original schema, env template, pricing, design and company context) moved unchanged to `docs/legacy-app-builder.md`; the modules-database detail moved to `docs/modules.md`. The rules that still apply (dev activity log, golden-intake canary, Stripe Accounts v1, Next 14 pin for generated apps, code rules) stay in CLAUDE.md. Docs only; no code, migration or env var changes.
+
 - **Needs Analyzer: "Build simulator" renamed "Website Build Simulator".** Tab, page heading and title; the address stays `/admin/needs-analyzer/simulator`.
 
 - **Needs Analyzer: Build simulator tab.** `/admin/needs-analyzer/simulator` — pick platform (WordPress, Squarespace, Wix, Webflow, Shopify, custom Next.js), hosting, registrar, email, size, design, content, features and care plan, and get a one-page assessment: every step from hosting to deployment with hours, the one-time price at your target margin, monthly/yearly running costs (who pays), care-plan price, timeline and watch-outs. Prints on one page. Prices are editable starting points as of November 2026 (`lib/needsAnalyzer/buildSim.ts`). Nothing saved; no migration, no env vars. Tests: `lib/needsAnalyzer/buildSim.test.ts`, QA step in `visionworkx/needs-analyzer/admin-requires-operator`.
