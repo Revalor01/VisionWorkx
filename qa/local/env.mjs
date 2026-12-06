@@ -100,6 +100,11 @@ export function e2eEnv() {
     NEXT_PUBLIC_MODULES_EMBED_ORIGIN: APP_URL,
     NEXT_PUBLIC_APP_URL: APP_URL,
     SELF_SERVE_SIGNUP: "true",
+    // Fake price IDs (not secrets) with no Stripe key: checkout fails the way a misconfigured
+    // deploy does, which billing-errors.qa.ts checks. Nothing can reach Stripe.
+    STRIPE_STARTER_PRICE_ID: "price_local_qa_starter",
+    STRIPE_GROWTH_PRICE_ID: "price_local_qa_growth",
+    STRIPE_PRO_PRICE_ID: "price_local_qa_pro",
     CALENDAR_TOKEN_KEY: "e2e-local-calendar-token-key-not-a-secret-000",
     NEXT_TELEMETRY_DISABLED: "1",
   });

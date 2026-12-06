@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!modulesConfigured()) return NextResponse.json({ skipped: "modules DB not configured" });
+  if (!process.env.STRIPE_SECRET_KEY) return NextResponse.json({ skipped: "Stripe not configured" });
 
   const db = modulesServiceClient();
   const { data: rows, error } = await db
