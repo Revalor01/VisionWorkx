@@ -45,3 +45,8 @@ scripts/pilot-crm-module-history.jsonl
 /playwright-report/
 /qa/test-results/
 .superpowers/
+
+# Local QA database (npm run qa:local): migrations are copied in from supabase-modules/
+/qa/local/supabase/migrations/
+/qa/local/supabase/.temp/
+/qa/local/supabase/.branches/

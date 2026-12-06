@@ -151,3 +151,46 @@ qa(
     expect(new Date(job.run_at).getTime()).toBe(new Date(later!).getTime() - 24 * 3600e3);
   },
 );
+
+qa(
+  { id: "visionworkx/booking/owner-builds-in-builder", area: "Booking", title: "Owner sets up online booking in the builder and it goes live" },
+  async ({ page, context, qaWorkspace }) => {
+    const serviceName = "QA Consultation";
+    await test.step("open the Online booking tab", async () => {
+      await signIn(context, qaWorkspace.owner);
+      await page.goto(`${target()}/workspace/${qaWorkspace.slug}/modules/new`);
+      await page.getByRole("link", { name: /Online booking/ }).click();
+      await expect(page.getByRole("heading", { name: "Set up online booking" })).toBeVisible();
+    });
+
+    await test.step("add a service and publish", async () => {
+      await page.getByLabel("Service name").first().fill(serviceName);
+      await page.getByLabel("Length (minutes)").first().fill("45");
+      await page.getByRole("button", { name: "Save & publish" }).click();
+      await expect(page.getByRole("status")).toContainText("Published");
+    });
+
+    const mod = await test.step("the module is live with that service", async () => {
+      const row = await waitFor(async () => {
+        const { data } = await modulesAdmin()
+          .from("vw_modules")
+          .select("public_id, status, config")
+          .eq("workspace_id", qaWorkspace.id)
+          .eq("type", "booking")
+          .maybeSingle();
+        return data?.status === "live" ? data : null;
+      }, "the booking module to be live");
+      const services = (row.config as { booking?: { services?: { name: string; durationMin: number }[] } }).booking?.services ?? [];
+      expect(services[0]).toMatchObject({ name: serviceName, durationMin: 45 });
+      return row;
+    });
+
+    await test.step("a visitor on the business's site sees open times", async () => {
+      await openHostPage(page, mod.public_id);
+      const form = page.frameLocator("iframe").first();
+      await form.getByText(serviceName).click(); // the builder starts with two example services
+      await form.getByRole("button", { name: "Choose a time" }).click();
+      await expect(form.getByRole("group", { name: "Time" }).getByRole("button").first()).toBeVisible();
+    });
+  },
+);
