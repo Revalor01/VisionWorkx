@@ -35,6 +35,16 @@ export default async function NewModulePage(props: { params: Promise<{ slug: str
           <span className="hidden text-xs font-normal opacity-80 md:block">answers questions 24/7</span>
         </Link>
       </nav>
+      <div className="mx-auto flex max-w-4xl justify-end">
+        <a
+          href={`https://products.revalorllc.com/visionworkx/guide/${kind}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-semibold text-navy-dark hover:underline"
+        >
+          How to set it up →
+        </a>
+      </div>
       {kind === "receptionist" ? (
         <ReceptionistEditor
           slug={workspace.slug}
