@@ -112,6 +112,25 @@ export function gateChatCost(costBeforeUsd: number, ceilingUsd: number): ChatCos
   return { allow: true, alert: null };
 }
 
+export type NewChatDecision =
+  | { action: "paused"; ownerNudge: true; operatorAlert: "chat_cost_100" | null }
+  | { action: "allow"; countAlert: null | "chats_75" | "chats_100"; operatorAlert: "chat_cost_75" | null };
+
+/**
+ * Whether to start a NEW chat, combining the count soft-limit and the cost
+ * circuit-breaker. Either one over → the same `paused` outcome for the visitor;
+ * a cost pause additionally raises the operator alert. The owner always gets the
+ * upgrade nudge on a pause.
+ */
+export function decideNewChat(input: { chatCountBefore: number; includedChats: number; chatCostBefore: number; costCeiling: number }): NewChatDecision {
+  const count = gateChat(input.chatCountBefore, input.includedChats);
+  const cost = gateChatCost(input.chatCostBefore, input.costCeiling);
+  if (!count.allow || !cost.allow) {
+    return { action: "paused", ownerNudge: true, operatorAlert: cost.allow ? null : "chat_cost_100" };
+  }
+  return { action: "allow", countAlert: count.alert, operatorAlert: cost.alert };
+}
+
 export function currentPeriod(d = new Date()): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }

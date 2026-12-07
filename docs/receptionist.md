@@ -127,10 +127,30 @@ facts cached as the system prompt. Estimated (from Haiku list prices, not yet
 measured) at about 1–4 cents a conversation; $0.15 is the hard cap per conversation. Usage is logged to `ai_usage_log` as `receptionist_chat`
 (live chats) and `receptionist_setup` (drafts and Test it).
 
+### Cost circuit-breaker (internal, operator-facing)
+
+On top of the client-facing **count** allowance (`chatsPerMonth`), a workspace's
+month-to-date receptionist **chat** spend is gated against a fraction of its plan
+price. The ceiling is **40% of the plan's monthly list price**
+(`COST_CEILING_FRACTION` in `lib/modules/plans.ts`); when month-to-date chat cost
+reaches **75% of the ceiling** (`COST_ALERT_FRACTION`) the operator gets an alert
+and chat keeps running, and at **100% of the ceiling** chat pauses for the rest of
+the month (the visitor sees the same contact-us fallback as a count pause, and the
+owner gets the generic upgrade nudge). Month-to-date cost is summed from
+`vw_receptionist_conversations.cost_usd` (`chatCostThisMonth`); the gate is
+`decideNewChat`, applied at new-conversation start in the chat route. Chat is the
+only AI spend gated this way: drafts are owner-initiated and count-capped, voice is
+already hard-capped, and the shared `ai_usage_log` has no `workspace_id` to attribute
+total AI cost per workspace. Operator alerts are an email to `OPERATOR_ALERT_EMAIL`
+plus a deduped `vw_usage_alerts` row (kinds `chat_cost_75` / `chat_cost_100`) — **not**
+an Odin post (the public chat route has no machine key). The client usage warning
+fires at **75%** of the count allowance (was 80%).
+
 ## Env vars
 
-None new for chat. It uses the existing `ANTHROPIC_API_KEY` and the modules
-Supabase variables.
+None required for chat. It uses the existing `ANTHROPIC_API_KEY` and the modules
+Supabase variables. Optional: `OPERATOR_ALERT_EMAIL` for the cost circuit-breaker's
+operator alerts (falls back to `info@revalorllc.com`).
 
 ## How to test
 

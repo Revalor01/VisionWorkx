@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./supabase", () => ({ modulesServiceClient: vi.fn() }));
-import { billingAllowsService, chatCostCeilingUsd, COST_ALERT_FRACTION, COST_CEILING_FRACTION, gateChatCost, gateSubmission, limitsFor, PLAN_LIMITS, PLAN_PRICE } from "./plans";
+import { billingAllowsService, chatCostCeilingUsd, COST_ALERT_FRACTION, COST_CEILING_FRACTION, decideNewChat, gateChatCost, gateSubmission, limitsFor, PLAN_LIMITS, PLAN_PRICE } from "./plans";
 import { billingStatusFrom, planFromPriceId, trialDaysForNewSubscription } from "./billing";
 
 describe("plan limits", () => {
@@ -46,6 +46,25 @@ describe("chat cost circuit-breaker", () => {
     expect(gateChatCost(19.99, 20)).toEqual({ allow: true, alert: "chat_cost_75" });
     expect(gateChatCost(20, 20)).toEqual({ allow: false, alert: "chat_cost_100" });
     expect(gateChatCost(25, 20)).toEqual({ allow: false, alert: "chat_cost_100" });
+  });
+});
+
+describe("decideNewChat (count + cost combined)", () => {
+  const base = { includedChats: 300, costCeiling: 20 };
+  it("allows with no alerts when under both", () => {
+    expect(decideNewChat({ ...base, chatCountBefore: 0, chatCostBefore: 0 })).toEqual({ action: "allow", countAlert: null, operatorAlert: null });
+  });
+  it("surfaces the count 75% warning", () => {
+    expect(decideNewChat({ ...base, chatCountBefore: 224, chatCostBefore: 0 })).toEqual({ action: "allow", countAlert: "chats_75", operatorAlert: null });
+  });
+  it("surfaces the operator cost alert at 75% of the ceiling", () => {
+    expect(decideNewChat({ ...base, chatCountBefore: 0, chatCostBefore: 15 })).toEqual({ action: "allow", countAlert: null, operatorAlert: "chat_cost_75" });
+  });
+  it("pauses on the count cap (no operator alert)", () => {
+    expect(decideNewChat({ ...base, chatCountBefore: 450, chatCostBefore: 0 })).toEqual({ action: "paused", ownerNudge: true, operatorAlert: null });
+  });
+  it("pauses on the cost ceiling with the same paused action, operator alerted", () => {
+    expect(decideNewChat({ ...base, chatCountBefore: 0, chatCostBefore: 20 })).toEqual({ action: "paused", ownerNudge: true, operatorAlert: "chat_cost_100" });
   });
 });
 
