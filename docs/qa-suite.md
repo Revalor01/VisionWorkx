@@ -125,7 +125,7 @@ localhost; real runs are unchanged. Nothing is reported to /admin/qa.
 | Quote calculator | estimate math matches pricing, lead saved with estimate (+phone) |
 | Booking | owner sets it up in the builder and publishes, slot rules, book in widget (+phone), no double-booking, customer reschedule/cancel, owner cancel, reminder queued |
 | Emails | confirmation + owner alert sent (needs revalor-automation) |
-| Plans & billing | Starter module cap, Growth allows more |
+| Plans & billing | Starter module cap, Growth allows more, a checkout setup problem shows a clear message (local runs only) |
 | Google Calendar | bookings added/moved/removed on the calendar; busy times hide slots and open up again (QA Google account) |
 | Manual checks | /start email link, Stripe Connect onboarding, Google consent screen, disconnect revokes access, reminder email arrives |
 | Not yet | Stripe trial/upgrade/cancel and deposits (needs Stripe **test** keys in Vercel Preview) |
