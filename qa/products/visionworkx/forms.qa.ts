@@ -49,6 +49,12 @@ qa(
     await signIn(context, qaWorkspace.owner);
     await page.goto(`/workspace/${qaWorkspace.slug}/modules/new`);
 
+    await test.step("the setup-guide link points to the products-site form guide", async () => {
+      const guide = page.getByRole("link", { name: "How to set it up" });
+      await expect(guide).toHaveAttribute("href", "https://products.revalorllc.com/visionworkx/guide/form");
+      await expect(guide).toHaveAttribute("target", "_blank");
+    });
+
     await test.step("AI drafts the form from plain English", async () => {
       await page.getByLabel("What should the form ask for?").fill("Contact form for a plumber: name, email, phone, what's wrong, and a photo of the problem.");
       await page.getByRole("button", { name: "Draft my form" }).click();
