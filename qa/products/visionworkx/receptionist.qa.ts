@@ -79,3 +79,29 @@ qa({ id: "visionworkx/receptionist/chat-guards", area: "AI receptionist", title:
   const notLive = await chat(request, draft.publicId, { message: "hi" });
   expect(notLive.status, "a draft receptionist doesn't answer").toBe(404);
 });
+
+qa({ id: "visionworkx/receptionist/cost-breaker", area: "AI receptionist", title: "Chat pauses when month-to-date AI cost reaches the plan ceiling" }, async ({ request, qaWorkspace }) => {
+  const mod = await createModule(qaWorkspace.id, "receptionist", receptionistConfig());
+  const period = new Date().toISOString().slice(0, 7); // YYYY-MM (UTC), matches currentPeriod()
+
+  // Seed this month's chat spend above every plan's ceiling (Pro = 40% of $299 = $119.60).
+  const seed = Array.from({ length: 3 }, (_, i) => ({
+    workspace_id: qaWorkspace.id,
+    module_id: mod.id,
+    channel: "chat",
+    visitor_hash: String(i).padStart(64, "0"),
+    cost_usd: 50,
+  }));
+  const { error: seedErr } = await modulesAdmin().from("vw_receptionist_conversations").insert(seed);
+  expect(seedErr, JSON.stringify(seedErr)).toBeNull();
+
+  // Pre-mark the once-per-month alert dedupe so the pause sends no email during QA.
+  await modulesAdmin().from("vw_usage_alerts").insert([
+    { workspace_id: qaWorkspace.id, period, kind: "chat_cost_100" },
+    { workspace_id: qaWorkspace.id, period, kind: "chats_150" },
+  ]);
+
+  const res = await chat(request, mod.publicId, { message: "hi" });
+  expect(res.status, JSON.stringify(res.json)).toBe(503);
+  expect(res.json.code, "a cost pause returns the same paused shape as a count pause").toBe("paused");
+});
