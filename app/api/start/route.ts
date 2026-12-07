@@ -1,15 +1,16 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { modulesConfigured, modulesServerClient, modulesServiceClient } from "@/lib/modules/supabase";
+import { modulesConfigured, modulesServiceClient } from "@/lib/modules/supabase";
 import { ipHash } from "@/lib/modules/http";
 import { normalizeHost } from "@/lib/modules/domains";
 import { selfServeEnabled, SITE_BUILDERS, TERMS_VERSION } from "@/lib/modules/selfServe";
 import { createAccountAndSendLink } from "@/lib/modules/startSignIn";
+import { sendAuthEmail } from "@/lib/modules/authLinks";
 import { dispatchIntakeFormSubmitted, isTestSubmission } from "@/lib/bots/intakeDispatch";
 
 // Self-serve signup. Supabase's own public signup stays DISABLED: accounts are
 // only created here, after validation + rate limiting, via the admin API. The
-// sign-in link then goes out through the normal (shouldCreateUser: false) OTP
-// flow, so the email owner must click it before anything else happens.
+// sign-in link is then emailed by us (lib/modules/authLinks.ts, works in any
+// browser), so the email owner must click it before anything else happens.
 // Accounts are created confirmed -- see lib/modules/startSignIn.ts.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -55,7 +56,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many attempts — please try again in an hour." }, { status: 429 });
   }
 
-  const supabase = await modulesServerClient();
   const result = await createAccountAndSendLink(
     {
       async createUser(e, metadata) {
@@ -68,16 +68,11 @@ export async function POST(req: NextRequest) {
         return { error: error.code ?? error.message };
       },
       async sendLink(e) {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: e,
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: `${req.nextUrl.origin}/workspace/auth/callback?next=${encodeURIComponent("/workspace/onboarding")}`,
-          },
-        });
-        if (!error) return { ok: true };
-        console.error("[start] OTP send failed:", error.status, error.code);
-        return { error: error.message, code: error.code };
+        // Our own email with a link that works in any browser (lib/modules/authLinks.ts).
+        const r = await sendAuthEmail("sign_in", e, req.nextUrl.origin, "/workspace/onboarding");
+        if (r === "sent" || r === "skipped") return { ok: true };
+        console.error("[start] sign-in email failed:", r);
+        return { error: r, code: r };
       },
       async confirmExisting(e) {
         // generateLink is the admin API's way to look an account up by email;

@@ -45,7 +45,7 @@ export default async function StartPage() {
           {open ? (
             <>
               <h2 className="text-xl font-bold text-navy-dark">Create your workspace</h2>
-              <p className="mt-1 mb-6 text-sm text-gray-600">No password — we&apos;ll email you a secure sign-in link.</p>
+              <p className="mt-1 mb-6 text-sm text-gray-600">We&apos;ll email you a secure sign-in link. After that you can create a password.</p>
               <StartForm builders={[...SITE_BUILDERS]} />
               <p className="mt-6 text-center text-sm text-gray-500">
                 Already have a workspace? <Link href="/workspace/login" className="font-semibold text-navy hover:underline">Sign in</Link>

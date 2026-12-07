@@ -44,8 +44,8 @@ export default function StartForm({ builders }: { builders: string[] }) {
       <div role="status" className="py-6 text-center">
         <p className="mb-2 text-lg font-semibold text-navy-dark">Check your email</p>
         <p className="text-sm text-gray-600">
-          We sent a sign-in link to <strong>{email}</strong>. Click it to finish setting up your workspace — it works once and
-          expires in an hour.
+          We sent a sign-in link to <strong>{email}</strong>. Click it to finish setting up your workspace — it works once, in any
+          browser, and expires in an hour.
         </p>
       </div>
     );
