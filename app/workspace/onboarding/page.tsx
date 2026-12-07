@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import OnboardingForm from "./OnboardingForm";
+import PasswordCard from "@/components/modules/PasswordCard";
 import { modulesConfigured, modulesServerClient, modulesServiceClient } from "@/lib/modules/supabase";
 import { selfServeEnabled } from "@/lib/modules/selfServe";
 
@@ -41,6 +42,12 @@ export default async function OnboardingPage() {
             notificationEmail: user.email ?? "",
             termsAccepted: !!meta.terms_accepted_at,
           }}
+        />
+      </div>
+      <div className="mx-auto mt-6 max-w-lg">
+        <PasswordCard
+          title="Create a password (recommended)"
+          intro="So you can sign in from any device with your email and password, without waiting for an email link. You can also do this later in Settings."
         />
       </div>
     </main>

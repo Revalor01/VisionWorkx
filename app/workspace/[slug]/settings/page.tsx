@@ -3,6 +3,7 @@ import { requireWorkspace } from "@/lib/modules/workspace";
 import { parseBrand } from "@/lib/modules/config";
 import SettingsForm from "@/components/modules/SettingsForm";
 import CalendarSyncCard from "@/components/modules/CalendarSyncCard";
+import PasswordCard from "@/components/modules/PasswordCard";
 import { connectionStatus } from "@/lib/modules/googleCalendar";
 
 export default async function WorkspaceSettingsPage(props: { params: Promise<{ slug: string }>; searchParams: Promise<{ calendar?: string }> }) {
@@ -27,6 +28,9 @@ export default async function WorkspaceSettingsPage(props: { params: Promise<{ s
         }}
       />
       <CalendarSyncCard slug={workspace.slug} initial={calendarStatus} outcome={calendar} />
+      <div className="max-w-2xl">
+        <PasswordCard />
+      </div>
     </div>
   );
 }

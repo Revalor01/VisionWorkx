@@ -123,6 +123,7 @@ localhost; real runs are unchanged. Nothing is reported to /admin/qa.
 | Signup | onboarding creates the workspace (the /start email link is a manual check) |
 | Forms | embed → submit → dashboard (+phone), AI draft & publish, file upload & download, status/notes/CSV, other sites blocked |
 | Quote calculator | estimate math matches pricing, lead saved with estimate (+phone) |
+| Sign-in | password sign-in, wrong password, set password in Settings, reset link and sign-in link work in a different browser (once), no account leak or creation |
 | Booking | owner sets it up in the builder and publishes, slot rules, book in widget (+phone), no double-booking, customer reschedule/cancel, owner cancel, reminder queued |
 | Emails | confirmation + owner alert sent (needs revalor-automation) |
 | Plans & billing | Starter module cap, Growth allows more, a checkout setup problem shows a clear message (local runs only) |
