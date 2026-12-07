@@ -170,6 +170,7 @@ export default async function HomePage() {
                   config={DEMO_FORM}
                   sourceUrl={null}
                   preview
+                  previewBanner={false}
                 />
               </div>
             </div>

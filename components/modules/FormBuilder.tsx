@@ -461,7 +461,7 @@ export default function FormBuilder(props: {
         </div>
 
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <p className="mb-2 text-sm font-semibold text-gray-700">Live preview</p>
+          <p className="mb-2 text-sm font-semibold text-gray-700">Preview (not saved)</p>
           <div className="rounded-2xl bg-gray-100 p-4">
             <ModuleForm
               key={previewKey}
@@ -476,7 +476,7 @@ export default function FormBuilder(props: {
               preview
             />
           </div>
-          <p className="mt-2 text-xs text-gray-500">This is exactly what visitors see. Submitting here doesn&apos;t save anything.</p>
+          <p className="mt-2 text-xs text-gray-500">This is what visitors see. Nothing entered here is saved, booked or emailed.</p>
         </div>
       </div>
     </div>

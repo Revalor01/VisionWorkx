@@ -117,7 +117,11 @@ export default async function WorkspaceModulesPage(props: { params: Promise<{ sl
                   />
                 </div>
                 )}
-                {!isReceptionist && <p className="mt-2 text-xs text-gray-500">Preview only — submitting here doesn&apos;t save anything.</p>}
+                {!isReceptionist && (
+                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <strong>Preview only:</strong> nothing entered here is saved or booked. To test for real, open the page on your website where you pasted the snippet.
+                  </p>
+                )}
               </div>
             </div>
           </section>
