@@ -17,10 +17,26 @@ export async function storageBytes(workspaceId: string): Promise<number> {
   return typeof data === "number" ? data : Number(data ?? 0);
 }
 
+/** Sum of per-conversation `cost_usd`, treating null/missing as 0. Pure, for testing. */
+export function sumCostUsd(rows: { cost_usd: number | null }[]): number {
+  return rows.reduce((sum, r) => sum + (Number(r.cost_usd) || 0), 0);
+}
+
+/** This month's receptionist CHAT spend (USD) for a workspace, from stored per-conversation cost. */
+export async function chatCostThisMonth(workspaceId: string): Promise<number> {
+  const { data } = await modulesServiceClient()
+    .from("vw_receptionist_conversations")
+    .select("cost_usd")
+    .eq("workspace_id", workspaceId)
+    .eq("channel", "chat")
+    .gte("created_at", monthStartIso());
+  return sumCostUsd((data ?? []) as { cost_usd: number | null }[]);
+}
+
 const ALERT_COPY: Record<string, (plan: string, included: number) => { subject: string; text: string }> = {
-  submissions_80: (plan, n) => ({
-    subject: "You've used 80% of this month's VisionWorkx submissions",
-    text: `Your ${plan} plan includes ${n.toLocaleString()} submissions a month, and you've used 80% so far.\n\nNothing has stopped — your forms keep working. If you expect more this month, you can upgrade any time from your workspace's Billing page.`,
+  submissions_75: (plan, n) => ({
+    subject: "You've used 75% of this month's VisionWorkx submissions",
+    text: `Your ${plan} plan includes ${n.toLocaleString()} submissions a month, and you've used 75% so far.\n\nNothing has stopped — your forms keep working. If you expect more this month, you can upgrade any time from your workspace's Billing page.`,
   }),
   submissions_100: (plan, n) => ({
     subject: "You've reached this month's VisionWorkx submissions",
@@ -31,9 +47,9 @@ const ALERT_COPY: Record<string, (plan: string, included: number) => { subject: 
     text: `Your ${plan} plan includes ${n.toLocaleString()} submissions a month. You're now 50% over, so your forms are showing visitors a "temporarily unavailable — please contact us directly" message.\n\nUpgrade from your workspace's Billing page and they'll start working again straight away.`,
   }),
   // AI receptionist limits (chat is a soft limit like submissions; voice is a hard stop).
-  chats_80: (plan, n) => ({
-    subject: "You've used 80% of this month's AI receptionist chats",
-    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist chats a month, and you've used 80% so far.\n\nNothing has stopped — your receptionist keeps answering. If you expect more this month, you can upgrade any time from your workspace's Billing page.`,
+  chats_75: (plan, n) => ({
+    subject: "You've used 75% of this month's AI receptionist chats",
+    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist chats a month, and you've used 75% so far.\n\nNothing has stopped — your receptionist keeps answering. If you expect more this month, you can upgrade any time from your workspace's Billing page.`,
   }),
   chats_100: (plan, n) => ({
     subject: "You've reached this month's AI receptionist chats",
@@ -41,11 +57,11 @@ const ALERT_COPY: Record<string, (plan: string, included: number) => { subject: 
   }),
   chats_150: (plan, n) => ({
     subject: "Your AI receptionist chat is paused for the rest of the month",
-    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist chats a month. You're now 50% over, so new visitors see "please contact us directly" instead of the chat.\n\nUpgrade from your workspace's Billing page and it starts working again straight away.`,
+    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist chats a month, and you've reached this month's limit, so new visitors see "please contact us directly" instead of the chat.\n\nUpgrade from your workspace's Billing page and it starts working again straight away.`,
   }),
-  voice_80: (plan, n) => ({
-    subject: "You've used 80% of this month's AI receptionist phone minutes",
-    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist phone minutes a month, and you've used 80% so far.\n\nWhen you reach 100%, calls are answered with a short "please leave a message" instead of the full receptionist until next month. Upgrade from your workspace's Billing page for more minutes.`,
+  voice_75: (plan, n) => ({
+    subject: "You've used 75% of this month's AI receptionist phone minutes",
+    text: `Your ${plan} plan includes ${n.toLocaleString()} AI receptionist phone minutes a month, and you've used 75% so far.\n\nWhen you reach 100%, calls are answered with a short "please leave a message" instead of the full receptionist until next month. Upgrade from your workspace's Billing page for more minutes.`,
   }),
   voice_100: (plan, n) => ({
     subject: "You've used all of this month's AI receptionist phone minutes",
@@ -86,4 +102,35 @@ export async function sendUsageAlert(
     }),
   });
   if (!res.ok) console.error("[usage-alert] send failed:", res.status);
+}
+
+/**
+ * Internal, operator-facing alert for the chat-cost circuit-breaker. Emails the
+ * ops address (OPERATOR_ALERT_EMAIL, falling back to info@revalorllc.com), at
+ * most once per kind per month (shares the vw_usage_alerts dedupe). The dollar
+ * figures are internal and never shown to the client.
+ */
+export async function sendOperatorAlert(
+  ws: { id: string; name: string; slug: string; plan: string },
+  kind: "chat_cost_75" | "chat_cost_100",
+  costUsd: number,
+  ceilingUsd: number,
+): Promise<void> {
+  const db = modulesServiceClient();
+  const { error: dup } = await db.from("vw_usage_alerts").insert({ workspace_id: ws.id, period: currentPeriod(), kind });
+  if (dup) return; // already sent this month (primary key)
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return;
+  const to = process.env.OPERATOR_ALERT_EMAIL ?? "info@revalorllc.com";
+  const paused = kind === "chat_cost_100";
+  const subject = paused
+    ? `[VisionWorkx] Chat PAUSED on cost — ${ws.name} (${ws.plan})`
+    : `[VisionWorkx] Chat cost at 75% of ceiling — ${ws.name} (${ws.plan})`;
+  const text = `Workspace: ${ws.name} (${ws.slug}), ${ws.plan} plan.\nMonth-to-date receptionist chat spend: $${costUsd.toFixed(2)} of a $${ceilingUsd.toFixed(2)} ceiling (40% of plan price).\n\n${paused ? "Receptionist chat is now PAUSED for this workspace for the rest of the month (visitors see the contact-us fallback)." : "Heads-up only — chat is still running."}\n\nWorkspace: https://modules.revalorllc.com/workspace/${ws.slug}`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "VisionWorkx <notifications@notify.revalorllc.com>", to: [to], subject, text }),
+  });
+  if (!res.ok) console.error("[operator-alert] send failed:", res.status);
 }

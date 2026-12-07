@@ -3,8 +3,8 @@ import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { getModuleByPublicId } from "@/lib/modules/data";
 import { modulesConfigured, modulesServiceClient } from "@/lib/modules/supabase";
 import { corsHeaders, ipHash, json, originAllowed } from "@/lib/modules/http";
-import { billingAllowsService, gateChat, limitsFor } from "@/lib/modules/plans";
-import { sendUsageAlert } from "@/lib/modules/usage";
+import { billingAllowsService, chatCostCeilingUsd, decideNewChat, limitsFor } from "@/lib/modules/plans";
+import { chatCostThisMonth, sendOperatorAlert, sendUsageAlert } from "@/lib/modules/usage";
 import { aiCostUsd, logAiUsage } from "@/lib/aiUsage";
 import { isReceptionistModule } from "@/lib/receptionist/config";
 import { RECEPTIONIST_MODEL, runTurn } from "@/lib/receptionist/chat";
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ moduleId
   // Continue an existing conversation (id + token), or start a new one (counts toward the plan).
   let conv: { id: string; submission_id: string | null; message_count: number; tokens_in: number; tokens_out: number; cost_usd: number };
   let newToken: string | null = null;
-  let chatAlert: "chats_80" | "chats_100" | null = null;
+  let chatAlert: "chats_75" | "chats_100" | null = null;
   const convId = typeof body.conversationId === "string" && UUID_RE.test(body.conversationId) ? body.conversationId : null;
   const token = typeof body.token === "string" && body.token.length === 64 ? body.token : null;
   if (convId && token) {
@@ -124,13 +124,23 @@ export async function POST(req: NextRequest, props: { params: Promise<{ moduleId
     if (newOk === false) {
       return json(req, domains, { error: "You've started a lot of chats — please continue your current one or try again later." }, 429, { "Retry-After": "3600" });
     }
-    const usage = await usageThisMonth(mod.workspaceId);
-    const gate = gateChat(usage.chats, limitsFor(mod.plan).chatsPerMonth);
-    if (!gate.allow) {
+    const [usage, chatCost] = await Promise.all([usageThisMonth(mod.workspaceId), chatCostThisMonth(mod.workspaceId)]);
+    const ceiling = chatCostCeilingUsd(mod.plan);
+    const decision = decideNewChat({
+      chatCountBefore: usage.chats,
+      includedChats: limitsFor(mod.plan).chatsPerMonth,
+      chatCostBefore: chatCost,
+      costCeiling: ceiling,
+    });
+    if (decision.action === "paused") {
+      const op = decision.operatorAlert;
       after(() => sendUsageAlert(alertWs, "chats_150"));
+      if (op) after(() => sendOperatorAlert(alertWs, op, chatCost, ceiling));
       return json(req, domains, { error: "Chat is unavailable right now. Please contact the business directly.", code: "paused" }, 503);
     }
-    chatAlert = gate.alert;
+    const op = decision.operatorAlert;
+    if (op) after(() => sendOperatorAlert(alertWs, op, chatCost, ceiling));
+    chatAlert = decision.countAlert;
     newToken = randomBytes(32).toString("hex");
     const { data, error } = await db
       .from("vw_receptionist_conversations")
