@@ -43,6 +43,12 @@ Supabase project, like every other module.
    `<script data-module=...>` tag with `data-widget="chat"`. Pasted once, site-wide,
    it adds a chat button at the bottom right (full screen on phones).
 
+   The button also shows a one-time **teaser** ("👋 Questions? Chat with us")
+   a few seconds after load, so visitors notice it; dismissing it or opening the
+   chat hides it for that session. Override the copy with `data-teaser="…"` on the
+   script tag, or turn it off with `data-teaser="off"`. The button also gets a hover
+   tooltip, "Chat with us" unless `data-title` is set.
+
 ## How the AI is constrained
 
 The guardrails are fixed text the owner can't edit (`prompt.ts`):
