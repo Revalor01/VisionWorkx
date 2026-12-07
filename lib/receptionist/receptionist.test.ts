@@ -62,8 +62,8 @@ describe("receptionist plan limits", () => {
     expect(PLAN_LIMITS.growth).toMatchObject({ chatsPerMonth: 1500, voiceMinutesPerMonth: 300 });
     expect(PLAN_LIMITS.pro).toMatchObject({ chatsPerMonth: 5000, voiceMinutesPerMonth: 500 });
   });
-  it("chat is a soft limit: warns at 80/100%, pauses at 150%", () => {
-    expect(gateChat(239, 300)).toEqual({ allow: true, alert: "chats_80" });
+  it("chat is a soft limit: warns at 75/100%, pauses at 150%", () => {
+    expect(gateChat(224, 300)).toEqual({ allow: true, alert: "chats_75" }); // 75% of 300 = 225
     expect(gateChat(299, 300)).toEqual({ allow: true, alert: "chats_100" });
     expect(gateChat(449, 300).allow).toBe(true);
     expect(gateChat(450, 300)).toEqual({ allow: false, alert: "chats_150" });
@@ -72,7 +72,7 @@ describe("receptionist plan limits", () => {
     expect(voiceAllowed(100 * 60 - 1, 100)).toBe(true);
     expect(voiceAllowed(100 * 60, 100)).toBe(false);
     expect(voiceAllowed(0, 0)).toBe(false);
-    expect(voiceAlert(4700, 4900, 100)).toBe("voice_80");
+    expect(voiceAlert(4400, 4600, 100)).toBe("voice_75"); // 75% of 6000s = 4500
     expect(voiceAlert(5900, 6100, 100)).toBe("voice_100");
     expect(voiceAlert(100, 200, 100)).toBeNull();
   });
