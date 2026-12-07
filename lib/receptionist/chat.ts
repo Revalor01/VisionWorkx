@@ -3,11 +3,13 @@ import { runTool, toolDefinitions, type ToolContext, type ToolDeps, type ToolRes
 
 // One receptionist turn: the visitor's message in, the assistant's reply out,
 // running any tools the model calls along the way (at most MAX_TOOL_ROUNDS).
-// Haiku 4.5, short capped replies, the business facts cached as the system
+// Haiku 5.5, short capped replies, the business facts cached as the system
 // prompt. The Claude call is injectable so the loop is testable.
 
-export const RECEPTIONIST_MODEL = "claude-haiku-4-5";
-export const MAX_REPLY_TOKENS = 400;
+export const RECEPTIONIST_MODEL = "claude-haiku-5-5";
+// Haiku 5.5's tokenizer counts the same text as ~30% more tokens than 4.5, so
+// the old 400 would start clipping replies; 520 keeps the same reply length.
+export const MAX_REPLY_TOKENS = 520;
 const MAX_TOOL_ROUNDS = 4;
 
 export const FALLBACK_REPLY = "Sorry — I'm having trouble right now. Please contact the business directly, or try again in a moment.";
@@ -56,6 +58,13 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       res = await create({
         model: RECEPTIONIST_MODEL,
         max_tokens: MAX_REPLY_TOKENS,
+        // Haiku 5.5 runs adaptive thinking by default, which would spend the
+        // short reply budget on hidden reasoning (and could return no text at
+        // all). A receptionist answers short, known questions, so disable
+        // thinking and run at low effort — the cheapest, fastest setting, and
+        // the one Haiku 5.5's docs recommend for chat.
+        thinking: { type: "disabled" },
+        output_config: { effort: "low" },
         system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
         tools,
         // Last round: no more tools, just answer.

@@ -7,7 +7,7 @@ import { defaultReceptionistConfig, parseReceptionistConfig, RECEPTIONIST_TONES,
 // owner reviews and edits every word before anything goes live, and the
 // result is sanitised by the same parser as stored configs.
 
-const MODEL = "claude-haiku-4-5";
+const MODEL = "claude-haiku-5-5";
 
 const SYSTEM_PROMPT = `You set up an AI receptionist for a US small business. The owner describes their business in plain English; you turn it into the facts the receptionist answers from.
 
@@ -89,10 +89,15 @@ export async function receptionistFromPrompt(input: { description: string; busin
   try {
     message = await client.messages.create({
       model: MODEL,
-      max_tokens: 2000,
+      // 2600 (was 2000) leaves headroom for Haiku 5.5's heavier tokenizer.
+      max_tokens: 2600,
+      // Drafting is a structured extraction from what the owner wrote: no need
+      // for Haiku 5.5's adaptive thinking (which would compete with the JSON for
+      // the token budget), so disable it and run at low effort.
+      thinking: { type: "disabled" },
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: `Business: ${input.businessName.slice(0, 120)}\nAbout the business: ${description}` }],
-      output_config: { format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { format: { type: "json_schema", schema: SCHEMA }, effort: "low" },
     });
   } catch (err) {
     console.error("[receptionistFromPrompt] Claude request failed:", err instanceof Anthropic.APIError ? err.status : err instanceof Error ? err.message : err);
