@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./supabase", () => ({ modulesServiceClient: vi.fn() }));
-import { billingAllowsService, gateSubmission, limitsFor, PLAN_LIMITS } from "./plans";
+import { billingAllowsService, chatCostCeilingUsd, COST_ALERT_FRACTION, COST_CEILING_FRACTION, gateChatCost, gateSubmission, limitsFor, PLAN_LIMITS, PLAN_PRICE } from "./plans";
 import { billingStatusFrom, planFromPriceId, trialDaysForNewSubscription } from "./billing";
 
 describe("plan limits", () => {
@@ -15,15 +15,37 @@ describe("plan limits", () => {
 });
 
 describe("submission soft limit (Starter: 500 included)", () => {
-  it("warns once at 80% and at 100%", () => {
-    expect(gateSubmission(398, 500)).toEqual({ allow: true, alert: null });
-    expect(gateSubmission(399, 500)).toEqual({ allow: true, alert: "submissions_80" });
+  it("warns once at 75% and at 100%", () => {
+    // 75% of 500 = 375, so the warning fires as the 375th is accepted (countBefore 374).
+    expect(gateSubmission(373, 500)).toEqual({ allow: true, alert: null });
+    expect(gateSubmission(374, 500)).toEqual({ allow: true, alert: "submissions_75" });
     expect(gateSubmission(499, 500)).toEqual({ allow: true, alert: "submissions_100" });
     expect(gateSubmission(500, 500)).toEqual({ allow: true, alert: null });
   });
   it("keeps accepting up to 150%, then pauses", () => {
     expect(gateSubmission(749, 500).allow).toBe(true);
     expect(gateSubmission(750, 500)).toEqual({ allow: false, alert: "submissions_150" });
+  });
+});
+
+describe("chat cost circuit-breaker", () => {
+  it("ceiling is 40% of the plan's monthly list price, Starter when unknown", () => {
+    expect(COST_CEILING_FRACTION).toBe(0.4);
+    expect(chatCostCeilingUsd("pro")).toBe(PLAN_PRICE.pro.monthly * COST_CEILING_FRACTION);
+    expect(chatCostCeilingUsd("growth")).toBe(PLAN_PRICE.growth.monthly * COST_CEILING_FRACTION);
+    expect(chatCostCeilingUsd("starter")).toBe(PLAN_PRICE.starter.monthly * COST_CEILING_FRACTION);
+    expect(chatCostCeilingUsd(null)).toBe(PLAN_PRICE.starter.monthly * COST_CEILING_FRACTION);
+    expect(chatCostCeilingUsd("free")).toBe(PLAN_PRICE.starter.monthly * COST_CEILING_FRACTION);
+    expect(chatCostCeilingUsd("starter")).toBeGreaterThan(0);
+  });
+  it("alerts the operator at 75% of the ceiling, pauses at the ceiling", () => {
+    expect(COST_ALERT_FRACTION).toBe(0.75);
+    expect(gateChatCost(0, 20)).toEqual({ allow: true, alert: null });
+    expect(gateChatCost(14.99, 20)).toEqual({ allow: true, alert: null });
+    expect(gateChatCost(15, 20)).toEqual({ allow: true, alert: "chat_cost_75" });
+    expect(gateChatCost(19.99, 20)).toEqual({ allow: true, alert: "chat_cost_75" });
+    expect(gateChatCost(20, 20)).toEqual({ allow: false, alert: "chat_cost_100" });
+    expect(gateChatCost(25, 20)).toEqual({ allow: false, alert: "chat_cost_100" });
   });
 });
 

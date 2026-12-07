@@ -44,31 +44,31 @@ export function billingAllowsService(status: string | null | undefined): boolean
 }
 
 export type SubmissionGate =
-  | { allow: true; alert: null | "submissions_80" | "submissions_100" }
+  | { allow: true; alert: null | "submissions_75" | "submissions_100" }
   | { allow: false; alert: "submissions_150" };
 
 /**
  * Soft limit: `countBefore` = this month's submissions before this one.
- * Warn at 80% and 100% of included; keep accepting up to 150%; then pause.
+ * Warn at 75% and 100% of included; keep accepting up to 150%; then pause.
  */
 export function gateSubmission(countBefore: number, included: number): SubmissionGate {
   const hard = Math.floor(included * SUBMISSION_HARD_FACTOR);
   if (countBefore >= hard) return { allow: false, alert: "submissions_150" };
   const after = countBefore + 1;
   if (after === included) return { allow: true, alert: "submissions_100" };
-  if (after === Math.ceil(included * 0.8)) return { allow: true, alert: "submissions_80" };
+  if (after === Math.ceil(included * 0.75)) return { allow: true, alert: "submissions_75" };
   return { allow: true, alert: null };
 }
 
 export type ChatGate =
-  | { allow: true; alert: null | "chats_80" | "chats_100" }
+  | { allow: true; alert: null | "chats_75" | "chats_100" }
   | { allow: false; alert: "chats_150" };
 
 /** Same soft limit as submissions, for new receptionist chat conversations (`countBefore` = this month's chats before this one). */
 export function gateChat(countBefore: number, included: number): ChatGate {
   const g = gateSubmission(countBefore, included);
   if (!g.allow) return { allow: false, alert: "chats_150" };
-  return { allow: true, alert: g.alert === "submissions_80" ? "chats_80" : g.alert === "submissions_100" ? "chats_100" : null };
+  return { allow: true, alert: g.alert === "submissions_75" ? "chats_75" : g.alert === "submissions_100" ? "chats_100" : null };
 }
 
 /**
@@ -80,12 +80,36 @@ export function voiceAllowed(secondsUsed: number, includedMinutes: number): bool
 }
 
 /** Which voice alert (if any) crossing from `before` to `after` seconds should send. */
-export function voiceAlert(beforeSeconds: number, afterSeconds: number, includedMinutes: number): null | "voice_80" | "voice_100" {
+export function voiceAlert(beforeSeconds: number, afterSeconds: number, includedMinutes: number): null | "voice_75" | "voice_100" {
   const cap = includedMinutes * 60;
   if (cap <= 0) return null;
   if (beforeSeconds < cap && afterSeconds >= cap) return "voice_100";
-  if (beforeSeconds < cap * 0.8 && afterSeconds >= cap * 0.8) return "voice_80";
+  if (beforeSeconds < cap * 0.75 && afterSeconds >= cap * 0.75) return "voice_75";
   return null;
+}
+
+// AI cost circuit-breaker (internal, operator-facing). Receptionist chat is the
+// one variable, visitor-driven, per-workspace-attributable AI spend, so we gate
+// its month-to-date dollar cost against a fraction of the plan's monthly price:
+// alert the operator at COST_ALERT_FRACTION of the ceiling, pause at the ceiling.
+export const COST_CEILING_FRACTION = 0.4; // of the plan's monthly list price
+export const COST_ALERT_FRACTION = 0.75; // of the ceiling
+
+/** Monthly chat-cost ceiling in USD = 40% of the plan's monthly list price (unknown plan → Starter; never 0). */
+export function chatCostCeilingUsd(plan: string | null | undefined): number {
+  const resolved: ModulePlan = (PLANS as readonly string[]).includes(plan ?? "") ? (plan as ModulePlan) : "starter";
+  return PLAN_PRICE[resolved].monthly * COST_CEILING_FRACTION;
+}
+
+export type ChatCostGate =
+  | { allow: true; alert: null | "chat_cost_75" }
+  | { allow: false; alert: "chat_cost_100" };
+
+/** `costBeforeUsd` = this month's chat spend so far. Pause at the ceiling; alert once at 75% of it. */
+export function gateChatCost(costBeforeUsd: number, ceilingUsd: number): ChatCostGate {
+  if (costBeforeUsd >= ceilingUsd) return { allow: false, alert: "chat_cost_100" };
+  if (costBeforeUsd >= ceilingUsd * COST_ALERT_FRACTION) return { allow: true, alert: "chat_cost_75" };
+  return { allow: true, alert: null };
 }
 
 export function currentPeriod(d = new Date()): string {
