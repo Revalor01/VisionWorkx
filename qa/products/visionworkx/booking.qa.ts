@@ -194,3 +194,14 @@ qa(
     });
   },
 );
+
+qa(
+  { id: "visionworkx/booking/preview-says-not-saved", area: "Booking", title: "The Modules page preview says plainly that nothing is booked" },
+  async ({ page, context, qaWorkspace }) => {
+    await createModule(qaWorkspace.id, "booking", bookingConfig());
+    await signIn(context, qaWorkspace.owner);
+    await page.goto(`${target()}/workspace/${qaWorkspace.slug}/modules`);
+    await expect(page.getByRole("note").filter({ hasText: "nothing you enter here is saved or booked" })).toBeVisible();
+    await expect(page.getByText("Preview only:")).toBeVisible();
+  },
+);

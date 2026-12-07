@@ -59,6 +59,8 @@ export default function ModuleForm(props: {
   booking?: BookingSetup | null;
   sourceUrl: string | null;
   preview?: boolean;
+  /** In a preview, show the "nothing is saved" banner (default on; the homepage demo turns it off). */
+  previewBanner?: boolean;
 }) {
   const { publicId, businessName, logoUrl, brand, config } = props;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,6 +70,8 @@ export default function ModuleForm(props: {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [uploads, setUploads] = useState<Record<string, Upload>>({});
   const quote = props.quote ?? null;
+  // Owners mistook a preview's "You're booked!" for a real booking: say plainly that it isn't.
+  const previewNotice = !!props.preview && props.previewBanner !== false;
   const booking = props.booking ?? null;
   const [step, setStep] = useState<"estimate" | "service" | "time" | "details">(
     quote ? "estimate" : booking ? (booking.services.length === 1 ? "time" : "service") : "details",
@@ -248,11 +252,21 @@ export default function ModuleForm(props: {
             {config.title && <span>{config.title}</span>}
           </div>
         </header>
+        {previewNotice && (
+          <p className="vwm-preview" role="note">
+            <strong>Preview:</strong> nothing you enter here is saved{booking ? " or booked" : ""}. To test for real, use the page on your website.
+          </p>
+        )}
         <div className="vwm-body">
           {status === "done" ? (
             <div className="vwm-done" role="status" aria-live="polite">
               <div className="vwm-tick" aria-hidden="true">✓</div>
               <p>{message}</p>
+              {previewNotice && (
+                <p className="vwm-preview-done">
+                  This was a preview, so nothing was {booking ? "booked" : "saved"} and no email was sent. Visitors on your website see the message above.
+                </p>
+              )}
               {calendar && (
                 <p className="vwm-b-cal">
                   <a href={calendar.icsUrl}>Add to my calendar</a> · <a href={calendar.manageUrl} target="_blank" rel="noopener noreferrer">Change or cancel</a>
@@ -468,6 +482,8 @@ html,body{background:transparent!important;margin:0}
 .vwm-btn:disabled{opacity:.7;cursor:progress}
 .vwm-error{color:#b02f2f;font-size:14px;margin:10px 0 0}
 .vwm-done{text-align:center;padding:18px 6px}
+.vwm-preview{margin:0;padding:8px 14px;background:#fff7e0;border-bottom:1px solid #f1d38a;color:#6b4a00;font-size:13px;line-height:1.45}
+.vwm-preview-done{margin:12px 0 0!important;padding:8px 10px;border-radius:8px;background:#fff7e0;color:#6b4a00!important;font-size:13px!important}
 .vwm-done p{margin:0;color:#39404f;font-size:15px;line-height:1.5}
 .vwm-tick{width:48px;height:48px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:var(--vw-soft);color:var(--vw-b);font-size:22px;font-weight:700}
 .vwm-step{outline:none}
