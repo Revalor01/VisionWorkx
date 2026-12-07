@@ -96,6 +96,26 @@ qa({ id: "visionworkx/booking/double-booking", area: "Booking", title: "Two visi
 - Files are `*.qa.ts`, not `*.spec.ts`, so Vitest ignores them.
 - The new test appears in /admin/qa after the next run (the catalog syncs first).
 
+## Running it on your own computer (local database)
+`npm run qa:local` runs the VisionWorkx tests against a **local** Supabase and a local
+dev server — no production data, no real emails, payments or AI calls.
+
+1. Start Docker Desktop.
+2. `npm run qa:local:db` — starts the local modules database (first run downloads ~2.5 GB
+   of containers) built from `supabase-modules/migrations`.
+3. `npm run qa:local` — starts `next dev` on port 3100 wired only to that database and runs
+   the tests. Extra Playwright arguments pass through, e.g.
+   `npm run qa:local -- booking.qa.ts` or `npm run qa:local -- -g "builder"`.
+4. `npm run qa:local:db:stop` when done (`qa:local:db:reset` rebuilds the database).
+
+Safety: `qa/local/env.mjs` refuses any database URL that isn't on this machine, and blanks
+Stripe, Resend, Anthropic, Google and every variable in `.env.local` for the test server.
+Six tests need an outside service and are skipped locally (listed when the run starts):
+Google Calendar sync (2), the emails test, the receptionist chat, and two tests that use the
+main project's tables. Stripe billing tests skip themselves (preview only). Local runs turn
+off Chrome's Local Network Access check so the fake customer site can load the widget from
+localhost; real runs are unchanged. Nothing is reported to /admin/qa.
+
 ## VisionWorkx coverage
 | Area | Tests |
 |---|---|
@@ -103,9 +123,9 @@ qa({ id: "visionworkx/booking/double-booking", area: "Booking", title: "Two visi
 | Signup | onboarding creates the workspace (the /start email link is a manual check) |
 | Forms | embed → submit → dashboard (+phone), AI draft & publish, file upload & download, status/notes/CSV, other sites blocked |
 | Quote calculator | estimate math matches pricing, lead saved with estimate (+phone) |
-| Booking | slot rules, book in widget (+phone), no double-booking, customer reschedule/cancel, owner cancel, reminder queued |
+| Booking | owner sets it up in the builder and publishes, slot rules, book in widget (+phone), no double-booking, customer reschedule/cancel, owner cancel, reminder queued |
 | Emails | confirmation + owner alert sent (needs revalor-automation) |
-| Plans & billing | Starter module cap, Growth allows more |
+| Plans & billing | Starter module cap, Growth allows more, a checkout setup problem shows a clear message (local runs only) |
 | Google Calendar | bookings added/moved/removed on the calendar; busy times hide slots and open up again (QA Google account) |
 | Manual checks | /start email link, Stripe Connect onboarding, Google consent screen, disconnect revokes access, reminder email arrives |
 | Not yet | Stripe trial/upgrade/cancel and deposits (needs Stripe **test** keys in Vercel Preview) |

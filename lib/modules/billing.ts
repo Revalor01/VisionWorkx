@@ -1,13 +1,16 @@
 import Stripe from "stripe";
 import { modulesServiceClient } from "./supabase";
 import { PLANS, TRIAL_DAYS, type ModulePlan } from "./plans";
+import { BillingNotConfiguredError } from "./billingErrors";
 
 // Stripe billing for module workspaces. Reuses VisionWorkx's existing live
 // prices ($49/$129/$299, monthly + annual). Subscriptions are tagged
 // with metadata.vw_workspace_id so the shared webhook can route them here.
 
 export function stripe(): Stripe {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!);
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new BillingNotConfiguredError("STRIPE_SECRET_KEY");
+  return new Stripe(key);
 }
 
 export type Interval = "monthly" | "annual";

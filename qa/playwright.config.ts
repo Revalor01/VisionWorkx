@@ -15,6 +15,9 @@ import { PRODUCTS, targetFor } from "./products";
 const only = process.env.QA_PRODUCT || "";
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET; // protected preview deployments
 const baseURL = targetFor;
+// npm run qa:local: the fake customer site is "public" and the app is on localhost, which
+// Chrome's Local Network Access check blocks. Only local runs turn it off.
+const localRun = process.env.QA_TARGET_ENV === "local";
 
 export default defineConfig({
   testDir: "./products",
@@ -29,6 +32,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
+    ...(localRun ? { launchOptions: { args: ["--disable-features=LocalNetworkAccessChecks"] } } : {}),
     ...(bypass ? { extraHTTPHeaders: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "samesitenone" } } : {}),
   },
   projects: Object.keys(PRODUCTS)

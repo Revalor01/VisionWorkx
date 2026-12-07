@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "gen:base": "node scripts/gen-base-template.mjs"
+    "gen:base": "node scripts/gen-base-template.mjs",
+    "qa:local": "node qa/local/run.mjs",
+    "qa:local:db": "node qa/local/db.mjs start",
+    "qa:local:db:stop": "node qa/local/db.mjs stop",
+    "qa:local:db:reset": "node qa/local/db.mjs reset"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
@@ -36,6 +40,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.4.5",
     "postcss": "^8",
+    "supabase": "^3.5.0",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.13",
     "typescript": "^5",
