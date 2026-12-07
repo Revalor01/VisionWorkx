@@ -195,6 +195,7 @@
     if (document.getElementById("vwc-btn-" + id)) return;
     var btn = el("button", { id: "vwc-btn-" + id, type: "button", "aria-label": script.getAttribute("data-title") || "Chat with us", "aria-expanded": "false" });
     btn.innerHTML = CHAT_ICON;
+    btn.title = script.getAttribute("data-title") || "Chat with us";
     btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483000;width:58px;height:58px;border:0;border-radius:50%;" +
       "background:#1b2542;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.22)";
     var frame = null;
@@ -212,7 +213,46 @@
       open = false; size(); btn.setAttribute("aria-expanded", "false");
       try { btn.focus(); } catch (e) {}
     }
+    // A dismissable nudge beside the button so visitors notice the chat is
+    // there. Default copy, or a per-site line via data-teaser (data-teaser="off"
+    // hides it). Shown once per session; dismissing or opening the chat hides it.
+    var TEASER_DELAY = 4000;
+    var teaser = null;
+    function hideTeaser(remember) {
+      if (teaser) {
+        if (teaser.parentNode) teaser.parentNode.removeChild(teaser);
+        teaser = null;
+      }
+      if (remember) { try { window.sessionStorage.setItem("vw:teaser:" + id, "1"); } catch (e) {} }
+    }
+    (function mountTeaser() {
+      var text = script.getAttribute("data-teaser");
+      if (text === "off") return;
+      if (!text) text = "👋 Questions? Chat with us";
+      try { if (window.sessionStorage.getItem("vw:teaser:" + id) === "1") return; } catch (e) {}
+      teaser = el("div", { id: "vwc-teaser-" + id, "data-shown": "0", role: "status" });
+      teaser.style.cssText = "position:fixed;right:88px;bottom:30px;z-index:2147483000;max-width:240px;" +
+        "background:#fff;color:#1f2533;font:500 14px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
+        "padding:10px 34px 10px 14px;border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.18);cursor:pointer;" +
+        "opacity:0;transform:translateY(6px);transition:opacity .3s ease,transform .3s ease;pointer-events:none";
+      teaser.appendChild(el("span", null, text));
+      var tx = el("button", { type: "button", "aria-label": "Dismiss" }, "×");
+      tx.style.cssText = "position:absolute;top:3px;right:7px;border:0;background:transparent;color:#8a92a4;" +
+        "font-size:17px;line-height:1;cursor:pointer;padding:2px";
+      tx.addEventListener("click", function (ev) { ev.stopPropagation(); hideTeaser(true); });
+      teaser.appendChild(tx);
+      teaser.addEventListener("click", function () { if (!open) btn.click(); });
+      document.body.appendChild(teaser);
+      setTimeout(function () {
+        if (!teaser) return;
+        teaser.setAttribute("data-shown", "1");
+        teaser.style.opacity = "1";
+        teaser.style.transform = "translateY(0)";
+        teaser.style.pointerEvents = "auto";
+      }, TEASER_DELAY);
+    })();
     btn.addEventListener("click", function () {
+      hideTeaser(true);
       if (!frame) {
         frame = document.createElement("iframe");
         frame.src = origin + "/m/" + id + "?panel=1&src=" + encodeURIComponent(location.href.slice(0, 480));
