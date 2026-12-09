@@ -11,6 +11,7 @@ const base: PlanConfig = {
   videoAssetIds: [],
   reuseVideos: false,
   includeCampaignProducts: false,
+  fillWithOthers: false,
 };
 
 describe("monthWeeks", () => {
@@ -180,5 +181,29 @@ describe("planStandsDown", () => {
     expect(planStandsDown(plans, "b2", now)).toBe(false);
     expect(planStandsDown(plans, "b3", now)).toBe(false);
     expect(planStandsDown(plans, "other", now)).toBe(false);
+  });
+});
+
+describe("filling empty video slots with other approved videos", () => {
+  const cfg = { ...base, videosPerWeek: 1, fillWithOthers: true, videoAssetIds: [] as string[] };
+  const ids = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video").map((x) => x.videoAssetId);
+  it("uses unpicked videos newest first, each once", () => {
+    const fb = [{ id: "new", lastUsedAt: null }, { id: "old", lastUsedAt: null }];
+    expect(ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb))).toEqual(["new", "old", null, null, null]);
+  });
+  it("lets a used video rest for 30 days, then free it up", () => {
+    const fb = [{ id: "resting", lastUsedAt: "2026-12-05T00:00:00Z" }];
+    const got = ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb));
+    // Used Dec 5, it rests until Jan 4, so no December slot may take it.
+    expect(got.every((x) => x === null)).toBe(true);
+  });
+  it("frees a video whose month is up before the slot date", () => {
+    const fb = [{ id: "rested", lastUsedAt: "2026-11-01T00:00:00Z" }];
+    expect(ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb))[0]).toBe("rested");
+  });
+  it("picked videos come first and the fallback follows; turning it off leaves slots empty", () => {
+    const fb = [{ id: "other", lastUsedAt: null }];
+    expect(ids(buildSlots({ ...cfg, videoAssetIds: ["mine"] }, "2026-12", {}, NOW, undefined, {}, fb)).slice(0, 2)).toEqual(["mine", "other"]);
+    expect(ids(buildSlots({ ...cfg, fillWithOthers: false }, "2026-12", {}, NOW, undefined, {}, fb)).every((x) => x === null)).toBe(true);
   });
 });
