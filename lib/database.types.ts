@@ -1398,6 +1398,7 @@ export type Database = {
           studio_duration_seconds: number | null;
           studio_outro_app: string | null;
           studio_product: SocialVideoProduct | null;
+          approved_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -1414,6 +1415,7 @@ export type Database = {
           studio_duration_seconds?: number | null;
           studio_outro_app?: string | null;
           studio_product?: SocialVideoProduct | null;
+          approved_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1422,6 +1424,7 @@ export type Database = {
           final_path?: string | null;
           editor_email?: string | null;
           notes?: string | null;
+          approved_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];

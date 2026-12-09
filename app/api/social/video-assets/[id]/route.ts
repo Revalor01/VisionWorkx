@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   } = await supabase.auth.getUser();
   if (!(await isAdminOrEditor(user))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: { status?: SocialVideoStatus; notes?: string; finalPath?: string; editorEmail?: string };
+  let body: { status?: SocialVideoStatus; notes?: string; finalPath?: string; editorEmail?: string; approved?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -50,12 +50,34 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       return NextResponse.json({ error: "Invalid status" }, { status: 400 });
     }
     update.status = body.status;
+    // Moving a video back out of Ready/Posted takes the approval off: it's no longer the finished cut.
+    if (body.status !== "ready" && body.status !== "posted") update.approved_at = null;
   }
   if (body.notes !== undefined) update.notes = body.notes;
   if (body.finalPath !== undefined) update.final_path = body.finalPath;
   if (body.editorEmail !== undefined) update.editor_email = body.editorEmail;
 
   const service = createServiceClient();
+
+  // Approve / unapprove (owner pick for the monthly planner). Only a finished video can be approved.
+  if (body.approved !== undefined) {
+    if (body.approved) {
+      const { data: current } = await service
+        .from("social_video_assets")
+        .select("status, final_path")
+        .eq("id", params.id)
+        .maybeSingle();
+      if (!current) return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+      const finalStatus = body.status ?? current.status;
+      if (finalStatus !== "ready" && finalStatus !== "posted") {
+        return NextResponse.json({ error: "Only a Ready video can be approved." }, { status: 400 });
+      }
+      update.approved_at = new Date().toISOString();
+    } else {
+      update.approved_at = null;
+    }
+  }
+
   const { data, error } = await service
     .from("social_video_assets")
     .update(update)
