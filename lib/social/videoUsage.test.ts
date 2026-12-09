@@ -38,12 +38,12 @@ describe("ordering", () => {
 });
 
 describe("hiddenApproved", () => {
-  const opts = { plannerBrandId: "b", brandNames: { x: "VisionWorkx" }, shownIds: new Set(["ok"]), part2Ids: new Set(["p2"]), kids: ["chorebit"] };
+  const opts = { kidsBrandIds: new Set(["x"]), brandNames: { x: "Revalor Kids" }, shownIds: new Set(["ok", "other"]), part2Ids: new Set(["p2"]), kids: ["chorebit"] };
   const a = (id: string, over: object = {}) => ({ id, brand_id: "b", status: "ready", studio_product: null, series_id: null, raw_path: `b/${id}.mp4`, ...over });
   it("explains each hidden video", () => {
-    const h = hiddenApproved([a("ok"), a("p2"), a("o", { brand_id: "x" }), a("k", { studio_product: "chorebit" }), a("g", { status: "generating" }), a("s", { series_id: "s1" })], opts);
-    expect(h.map((x) => x.name)).toEqual(["o.mp4", "k.mp4", "g.mp4", "s.mp4"]);
-    expect(h[0].reason).toContain("VisionWorkx");
+    const h = hiddenApproved([a("ok"), a("p2"), a("o", { brand_id: "x" }), a("other", { brand_id: "w" }), a("k", { studio_product: "chorebit" }), a("g", { status: "generating" }), a("s", { series_id: "s1" })], opts);
+    expect(h.map((x) => x.name)).toEqual(["o.mp4", "k.mp4", "g.mp4", "s.mp4"]); // a ready video from another non-Kids brand is offered, not hidden
+    expect(h[0].reason).toContain("Revalor Kids");
     expect(h[1].reason).toContain("Kids");
     expect(h[2].reason).toContain("generating");
     expect(h[3].reason).toContain("series");

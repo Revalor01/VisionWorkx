@@ -79,13 +79,13 @@ export interface ApprovedAsset {
  * Approved videos the Plan tab can't show, with the reason, so "I approved 7 and see 4" has an answer. `shownIds` are
  * the ones offered (plus Part 2s of shown series); `part2Ids` are Part 2s of complete series. Pure.
  */
-export function hiddenApproved(assets: ApprovedAsset[], opts: { plannerBrandId: string; brandNames: Record<string, string>; shownIds: Set<string>; part2Ids: Set<string>; kids: string[] }): { name: string; reason: string }[] {
+export function hiddenApproved(assets: ApprovedAsset[], opts: { kidsBrandIds: Set<string>; brandNames: Record<string, string>; shownIds: Set<string>; part2Ids: Set<string>; kids: string[] }): { name: string; reason: string }[] {
   const out: { name: string; reason: string }[] = [];
   for (const a of assets) {
     if (opts.shownIds.has(a.id) || opts.part2Ids.has(a.id)) continue;
     const name = a.raw_path.split("/").pop() ?? a.raw_path;
     let reason: string;
-    if (a.brand_id !== opts.plannerBrandId) reason = `made under ${opts.brandNames[a.brand_id] ?? "another brand"}, not Revalor LLC`;
+    if (opts.kidsBrandIds.has(a.brand_id)) reason = `made under ${opts.brandNames[a.brand_id] ?? "Revalor Kids"} (Kids is never in this plan)`;
     else if (a.studio_product && opts.kids.includes(a.studio_product)) reason = "a Kids video (Kids is never in this plan)";
     else if (a.status !== "ready" && a.status !== "posted") reason = `its status is ${a.status}, not Ready`;
     else if (a.series_id) reason = "its series isn't complete, or the other part isn't approved and Ready";
