@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { logAiUsage } from "@/lib/aiUsage";
 import { extractJson } from "@/lib/social/extractJson";
-import { productFactsForBrand } from "@/lib/social/productKnowledge";
+import { formatProductKnowledge, productFactsForBrand } from "@/lib/social/productKnowledge";
 import { aiQuizCtaInstruction } from "@/lib/social/aiQuizCta";
-import type { SocialPlatform } from "@/lib/database.types";
+import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import { freeOfferInstruction } from "@/lib/social/freeOffers";
 
 export interface GeneratedPost {
@@ -49,8 +49,11 @@ export async function generateContentCalendar(params: {
   focusProduct?: string;
   // Free offers (free plan / free trial) for the products these posts may cover — promoted in every post.
   freeOffers?: { name: string; offer: string }[];
+  // Take the product facts from exactly these products instead of the brand's own list
+  // (the monthly planner writes Revalor LLC posts about products the brand row doesn't list, e.g. Sanctum).
+  factsFor?: SocialVideoProduct[];
 }): Promise<GeneratedPost[]> {
-  const { brandName, voiceNotes, platforms, postCount, topics, platformOverrides, avoidProducts, excludeProducts, focusProduct, freeOffers } = params;
+  const { brandName, voiceNotes, platforms, postCount, topics, platformOverrides, avoidProducts, excludeProducts, focusProduct, freeOffers, factsFor } = params;
   const count = Math.min(postCount, MAX_POSTS_PER_CALL);
 
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -64,7 +67,9 @@ export async function generateContentCalendar(params: {
         .join("\n")
     : "";
 
-  const productFacts = productFactsForBrand(brandName, excludeProducts ?? []);
+  const productFacts = factsFor
+    ? factsFor.map(formatProductKnowledge).filter((f): f is string => f !== null).join("\n\n") || null
+    : productFactsForBrand(brandName, excludeProducts ?? []);
   // Products a Renaissance campaign is promoting right now — that campaign posts about them, so these posts don't.
   const avoidNote = avoidProducts?.length ? `Do NOT write about ${avoidProducts.join(", ")} — a separate campaign is covering ${avoidProducts.length === 1 ? "it" : "them"} right now. Write about the brand's other products or general topics instead.` : "";
   const quizCta = aiQuizCtaInstruction(brandName);

@@ -10,13 +10,14 @@ import InboxTab from "./InboxTab";
 import RecapTab from "./RecapTab";
 import PerformanceTab from "./PerformanceTab";
 import HelpTab from "./HelpTab";
+import PlanTab, { type PlannerInfo } from "./PlanTab";
 import LinkedInTab from "./LinkedInTab";
 import CalendarTab, { type BlogPostCalendarRow, type CampaignCalendarRow, type VideoJobCalendarRow } from "./CalendarTab";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, LinkedInIcon } from "./PlatformIcons";
 
-type Tab = "performance" | "brands" | "content" | "video" | "studio" | "linkedin" | "inbox" | "calendar" | "recap" | "help";
+type Tab = "performance" | "plan" | "brands" | "content" | "video" | "studio" | "linkedin" | "inbox" | "calendar" | "recap" | "help";
 
-const ADMIN_TABS: Tab[] = ["performance", "brands", "content", "video", "studio", "linkedin", "inbox", "calendar", "recap", "help"];
+const ADMIN_TABS: Tab[] = ["performance", "plan", "brands", "content", "video", "studio", "linkedin", "inbox", "calendar", "recap", "help"];
 const PUBLIC_TABS: Tab[] = ["video", "studio"];
 
 export default function SocialDashboard({
@@ -31,6 +32,8 @@ export default function SocialDashboard({
   initialLinkedInPosts,
   initialTab,
   renaissanceCovered = [],
+  planner = null,
+  plannerError,
 }: {
   isAdmin: boolean;
   initialBrands: SocialBrand[];
@@ -45,6 +48,9 @@ export default function SocialDashboard({
   initialTab?: string;
   // Products a live Renaissance (revalor-admin Autopilot) campaign is promoting right now.
   renaissanceCovered?: string[];
+  // The monthly planner's inputs (Revalor LLC brand, connected platforms, approved videos, saved plans).
+  planner?: PlannerInfo | null;
+  plannerError?: string;
 }) {
   const [tab, setTab] = useState<Tab>(() => {
     const allowed = isAdmin ? ADMIN_TABS : PUBLIC_TABS;
@@ -113,6 +119,7 @@ export default function SocialDashboard({
           ))}
         </div>
 
+        {tab === "plan" && <PlanTab planner={planner} plannerError={plannerError} />}
         {tab === "brands" && <BrandsTab brands={brands} setBrands={setBrands} />}
         {tab === "content" && (
           <ContentTab

@@ -38,6 +38,21 @@ export default function HelpTab() {
         </Step>
       </Section>
 
+      <Section title="Plan a whole month">
+        <Step n={1}>
+          Open the <strong className="text-[#1A3A5C]">Plan</strong> tab, pick the month, the products, the platforms, and how many posts and
+          videos a week. Add a theme for any week if you want one.
+        </Step>
+        <Step n={2}>
+          Videos come only from ones you approved: on the <strong className="text-[#1A3A5C]">Video</strong> tab press{" "}
+          <strong className="text-[#1A3A5C]">Approve this video</strong>, then tick them on the Plan tab.
+        </Step>
+        <Step n={3}>
+          Press <strong className="text-[#1A3A5C]">Build my month</strong>. Every post is saved as a scheduled draft you can see on the Calendar —
+          nothing goes out until you approve it. The Kids apps are never included.
+        </Step>
+      </Section>
+
       <Section title="2. Generate content">
         <Step n={1}>
           Go to the <strong className="text-[#1A3A5C]">Content</strong> tab and click <strong className="text-[#1A3A5C]">Generate Content</strong>.

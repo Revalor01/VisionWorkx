@@ -1453,6 +1453,7 @@ export type Database = {
           source_idea_id: string | null;
           competitor_flag: string | null;
           echo_of: string | null;
+          month_plan_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -1476,6 +1477,7 @@ export type Database = {
           source_idea_id?: string | null;
           competitor_flag?: string | null;
           echo_of?: string | null;
+          month_plan_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1499,6 +1501,7 @@ export type Database = {
           source_idea_id?: string | null;
           competitor_flag?: string | null;
           echo_of?: string | null;
+          month_plan_id?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -1703,6 +1706,32 @@ export type Database = {
         Update: {
           content_id?: string | null;
           resolved_at?: string | null;
+        };
+        Relationships: [];
+      };
+      social_month_plans: {
+        Row: {
+          id: string;
+          brand_id: string;
+          month: string;
+          config: Record<string, unknown>;
+          status: "planning" | "built" | "approved" | "archived";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          brand_id: string;
+          month: string;
+          config?: Record<string, unknown>;
+          status?: "planning" | "built" | "approved" | "archived";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          config?: Record<string, unknown>;
+          status?: "planning" | "built" | "approved" | "archived";
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -1911,6 +1940,7 @@ export type SocialBrand = Database["public"]["Tables"]["social_brands"]["Row"];
 export type SocialConnection = Database["public"]["Tables"]["social_connections"]["Row"];
 export type SocialVideoAsset = Database["public"]["Tables"]["social_video_assets"]["Row"];
 export type SocialContent = Database["public"]["Tables"]["social_content"]["Row"];
+export type SocialMonthPlan = Database["public"]["Tables"]["social_month_plans"]["Row"];
 export type LinkedInPost = Database["public"]["Tables"]["linkedin_posts"]["Row"];
 export type SocialContentMetrics = Database["public"]["Tables"]["social_content_metrics"]["Row"];
 export type ShortLink = Database["public"]["Tables"]["short_links"]["Row"];

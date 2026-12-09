@@ -4,6 +4,8 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Social: monthly planner (Plan tab).** `/admin/social?tab=plan` — pick a month, the products (every Revalor product except the Kids apps; Chorebit, FeelFlow and MindBit are blocked in code), the connected platforms, written posts and videos per week, an optional theme per week, and which **approved** videos to use. "Build my month" writes the whole month as scheduled **drafts** (one request per week; nothing publishes until approved). Written posts go to Facebook/Instagram; TikTok/YouTube only carry videos. Video slots with no approved video are left empty. A week that already has posts from the plan is skipped, never deleted. Products a live Renaissance campaign covers are left out. New: `social_month_plans` table and `social_content.month_plan_id` (migration `20240101000114_vw_month_plans.sql`, RLS on, service role only), `PUT /api/social/plan`, `POST /api/social/plan/[id]/build`, `lib/social/monthPlan.ts` (+ tests), `lib/social/monthPlanBuild.ts`. QA: `visionworkx/social/month-plan-requires-admin`, `…/month-plan-build-requires-admin`. No env vars.
+
 - **CLAUDE.md trimmed from 532 to 135 lines.** The legacy app-builder project file (build prompts, original schema, env template, pricing, design and company context) moved unchanged to `docs/legacy-app-builder.md`; the modules-database detail moved to `docs/modules.md`. The rules that still apply (dev activity log, golden-intake canary, Stripe Accounts v1, Next 14 pin for generated apps, code rules) stay in CLAUDE.md. Docs only; no code, migration or env var changes.
 
 - **Needs Analyzer: "Build simulator" renamed "Website Build Simulator".** Tab, page heading and title; the address stays `/admin/needs-analyzer/simulator`.

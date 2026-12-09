@@ -6,6 +6,8 @@ import { ADMIN_SSO_COOKIE, verifySessionCookie } from "@/lib/adminSso";
 import SocialDashboard from "./SocialDashboard";
 import type { VideoJobCalendarRow } from "./CalendarTab";
 import { loadCampaignCoverage } from "@/lib/social/campaignCoverage";
+import { loadPlannerContext } from "@/lib/social/monthPlanBuild";
+import type { PlannerInfo } from "./PlanTab";
 
 export default async function AdminSocialPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
@@ -55,6 +57,28 @@ export default async function AdminSocialPage({ searchParams }: { searchParams: 
   // Products a live Renaissance campaign is promoting — Social's own autopilot stands down for them.
   const renaissanceCovered = await loadCampaignCoverage(service).then((c) => c.names).catch(() => [] as string[]);
 
+  // Monthly planner inputs. If Renaissance coverage can't be read the tab says so instead of guessing.
+  let planner: PlannerInfo | null = null;
+  let plannerError: string | undefined;
+  if (isAdmin) {
+    try {
+      const ctx = await loadPlannerContext(service);
+      if (ctx) {
+        const { data: plans } = await service.from("social_month_plans").select("id, month, status, config").eq("brand_id", ctx.brand.id);
+        planner = {
+          brandName: ctx.brand.name,
+          connected: ctx.connected,
+          videos: ctx.videos,
+          covered: ctx.covered,
+          coveredNames: ctx.coveredNames,
+          plans: (plans ?? []) as PlannerInfo["plans"],
+        };
+      }
+    } catch (err) {
+      plannerError = (err as Error).message;
+    }
+  }
+
   return (
     <SocialDashboard
       isAdmin={isAdmin}
@@ -68,6 +92,8 @@ export default async function AdminSocialPage({ searchParams }: { searchParams: 
       initialLinkedInPosts={linkedInPosts ?? []}
       initialTab={tab}
       renaissanceCovered={renaissanceCovered}
+      planner={planner}
+      plannerError={plannerError}
     />
   );
 }
