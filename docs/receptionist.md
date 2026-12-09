@@ -26,7 +26,7 @@ Supabase project, like every other module.
 ## Owner setup
 
 1. **Describe**: at `/workspace/<slug>/modules/new?type=receptionist` the owner
-   describes the business (up to 2,000 characters). Claude Haiku 4.5 drafts the
+   describes the business (up to 2,000 characters). Claude Haiku 5.5 drafts the
    chat title and intro, greeting, about, services and prices, hours, location,
    FAQ, tone (friendly / professional / casual) and the follow-up promise. It uses
    only what the owner wrote and leaves the rest blank. Drafts share the forms'
@@ -128,10 +128,13 @@ Enforced on the server, so steering the model can't get around them:
 
 ## Cost
 
-Claude Haiku 4.5 (`claude-haiku-4-5`), replies capped at 400 tokens, business
-facts cached as the system prompt. Estimated (from Haiku list prices, not yet
-measured) at about 1–4 cents a conversation; $0.15 is the hard cap per conversation. Usage is logged to `ai_usage_log` as `receptionist_chat`
-(live chats) and `receptionist_setup` (drafts and Test it).
+Claude Haiku 5.5 (`claude-haiku-5-5`), run with thinking disabled at `low`
+effort, replies capped at 520 tokens, business facts cached as the system
+prompt. Haiku 5.5 is roughly 10× cheaper per token than the Haiku 4.5 it
+replaced, so estimated (from list prices, not yet measured) at well under a cent
+a conversation; $0.15 is the hard cap per conversation. Usage is logged to
+`ai_usage_log` as `receptionist_chat` (live chats) and `receptionist_setup`
+(drafts and Test it).
 
 ### Cost circuit-breaker (internal, operator-facing)
 
