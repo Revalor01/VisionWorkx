@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import type { CampaignPost, CampaignWindow } from "@/lib/social/campaignPosts";
 import type { DraftPost } from "@/lib/social/monthPlanBuild";
+import { fallbackVideos, restsUntil } from "@/lib/social/videoUsage";
 import MonthGrid, { type GridItem } from "./MonthGrid";
 import {
   MAX_POSTS_PER_WEEK,
@@ -22,7 +23,9 @@ import {
 export interface PlannerInfo {
   brandName: string;
   connected: SocialPlatform[];
-  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string; series: boolean }[];
+  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string; series: boolean; lastUsedAt: string | null; uses: number }[];
+  /** Approved videos that can't be offered, with the reason. */
+  hiddenVideos: { name: string; reason: string }[];
   /** Part 1's id → Part 2's id for the approved 2-part series. */
   part2ById: Record<string, string>;
   /** Live or upcoming campaigns with Social included. */
@@ -71,26 +74,43 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const [postsPerWeek, setPostsPerWeek] = useState(saved?.config.postsPerWeek ?? 5);
   const [videosPerWeek, setVideosPerWeek] = useState(saved?.config.videosPerWeek ?? 1);
   const [themes, setThemes] = useState<Record<string, string>>(saved?.config.weekThemes ?? {});
-  const [videoIds, setVideoIds] = useState<string[]>(saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.map((v) => v.id));
+  // New plans start with the fresh videos ticked (never used in a post); ones already used are there to tick by hand.
+  const [videoIds, setVideoIds] = useState<string[]>(saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.filter((v) => !v.lastUsedAt).map((v) => v.id));
+  const [fillOthers, setFillOthers] = useState(saved?.config.fillWithOthers ?? true);
   const [reuse, setReuse] = useState(saved?.config.reuseVideos ?? false);
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [results, setResults] = useState<WeekResult[] | null>(null);
+  const [planId, setPlanId] = useState<string | null>(saved?.id ?? null);
+  const [drafts, setDrafts] = useState(planner.drafts);
+  const [confirm, setConfirm] = useState<"approve" | "pull" | null>(null);
+  const [released, setReleased] = useState<{ scheduled: number; waitingForImage: number; held: { id: string; reason: string }[] } | null>(null);
+  const [pulledBack, setPulledBack] = useState<number | null>(null);
 
-  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign };
+  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign, fillWithOthers: fillOthers };
   const videoProducts = useMemo(() => Object.fromEntries(planner.videos.map((v) => [v.id, v.product])), [planner.videos]);
   const weeks = monthWeeks(month);
   const monthCampaignPosts = planner.campaignPosts.filter((p) => p.at.startsWith(month));
-  const monthDrafts = planner.drafts.filter((d) => d.at.startsWith(month));
-  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) }, planner.part2ById);
+  const monthDrafts = drafts.filter((d) => d.at.startsWith(month) && (!planId || d.planId === planId));
+  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) }, planner.part2ById, fallbackVideos(planner.videos, videoIds));
   // A week that already has written drafts shows them instead of planned spots (the builder never rewrites it).
   const writtenWeeks = new Set(monthDrafts.map((d) => Math.floor((Number(d.at.slice(8, 10)) - 1) / 7)));
   const videoName = (id: string | null) => planner.videos.find((v) => v.id === id)?.rawName ?? "";
   const gridItems: GridItem[] = [
     ...monthCampaignPosts.map((p): GridItem => ({ id: `c-${p.id}`, at: p.at, kind: "campaign", platform: p.platform, title: p.hook || p.caption, sub: p.campaignName })),
-    ...monthDrafts.map((d): GridItem => ({ id: `d-${d.id}`, at: d.at, kind: d.videoAssetId ? "video" : "draft", platform: d.platform, title: d.hook || d.caption, sub: `${PRODUCT_LABEL[d.product ?? "revalor"]} · ${d.status}` })),
+    ...monthDrafts.map(
+      (d): GridItem => ({
+        id: `d-${d.id}`,
+        at: d.at,
+        kind: d.status === "draft" ? "draft" : d.status === "posted" ? "posted" : "scheduled",
+        platform: d.platform,
+        title: d.hook || d.caption,
+        sub: `${PRODUCT_LABEL[d.product ?? "revalor"]}${d.videoAssetId ? " · video" : ""} · ${d.status}`,
+        movable: d.status !== "posted" && d.status !== "failed",
+      }),
+    ),
     ...slots
       .filter((s) => !writtenWeeks.has(s.week))
       .map((s, i): GridItem =>
@@ -116,6 +136,7 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
       const planId: string = body.plan.id;
+      setPlanId(planId);
 
       const out: WeekResult[] = [];
       const weeksWithSlots = weeks.filter((w) => summary.byWeek[w.index]);
@@ -137,6 +158,41 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
     }
   }
 
+  async function moveDraft(itemId: string, newAt: string) {
+    const contentId = itemId.replace(/^d-/, "");
+    setError("");
+    try {
+      const res = await fetch(`/api/social/content/${contentId}/reschedule`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt: new Date(newAt).toISOString() }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      setDrafts((prev) => prev.map((d) => (d.id === contentId ? { ...d, at: body.scheduledAt } : d)));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function runPlanAction(kind: "approve" | "pull") {
+    if (!planId) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/social/plan/${planId}/${kind === "approve" ? "approve" : "pull-back"}`, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      if (kind === "approve") setReleased(body.result);
+      else setPulledBack(body.result.pulledBack);
+      setConfirm(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const draftCount = monthDrafts.filter((d) => d.status === "draft").length;
+  const liveCount = monthDrafts.filter((d) => d.status === "scheduled" || d.status === "approved").length;
+  const postedCount = monthDrafts.filter((d) => d.status === "posted").length;
+
   const card = "bg-white border-2 border-[#B8860B] rounded-xl p-4";
   const created = results?.reduce((n, r) => n + r.created, 0) ?? 0;
 
@@ -151,7 +207,7 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
           {saved && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Saved plan · {saved.status}</span>}
         </div>
         <p className="text-sm text-slate-500 mt-1">
-          Every Revalor product except the Kids apps. Posts are written as scheduled <strong>drafts</strong> — nothing goes out until you approve it.
+          While a month is written, the daily autopilot skips {planner.brandName} so nothing doubles up. Every Revalor product except the Kids apps. Posts are written as scheduled <strong>drafts</strong> — nothing goes out until you approve it.
         </p>
         {planner.windows.length > 0 && (
           <p className="text-xs text-purple-800 mt-2">
@@ -210,35 +266,61 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
 
       <div className={card}>
         <h3 className="font-semibold text-[#1A3A5C] mb-1">Approved videos</h3>
+        <p className="text-xs text-slate-500 mb-2">
+          {planner.videos.length} offered{planner.hiddenVideos.length > 0 && <>, {planner.hiddenVideos.length} approved but not offered (below)</>}. Newest first, fresh ones ahead of ones already used in a post.
+        </p>
         {planner.videos.length === 0 ? (
-          <p className="text-sm text-slate-500">No approved videos yet. Open the Video tab, and press <strong>Approve this video</strong> on the ones you want. Video slots stay empty until you do.</p>
+          <p className="text-sm text-slate-500">No approved videos to offer yet. Open the Video tab, and press <strong>Approve this video</strong> on the ones you want. Video slots stay empty until you do.</p>
         ) : (
           <>
             <p className="text-xs text-slate-500 mb-2">Tick the videos for this month. They are placed in the order shown, one per video slot. A 2-part series fills two days: Part 1, then Part 2 the next day.</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {planner.videos.map((v) => (
-                <label key={v.id} className="flex items-start gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm">
-                  <input type="checkbox" className="mt-1" disabled={busy} checked={videoIds.includes(v.id)} onChange={() => setVideoIds(toggle(videoIds, v.id))} />
-                  <span>
-                    <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}{v.series && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">2-part series</span>}</span>
-                    <span className="block text-[11px] text-slate-400 font-mono break-all">{v.rawName}</span>
-                    {v.notes && <span className="block text-[11px] text-slate-500">{v.notes.slice(0, 80)}</span>}
-                  </span>
-                </label>
-              ))}
+              {planner.videos.map((v) => {
+                const rest = restsUntil(v.lastUsedAt);
+                const resting = !!rest && rest > new Date().toISOString().slice(0, 10);
+                return (
+                  <label key={v.id} className="flex items-start gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+                    <input type="checkbox" className="mt-1" disabled={busy} checked={videoIds.includes(v.id)} onChange={() => setVideoIds(toggle(videoIds, v.id))} />
+                    <span>
+                      <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}{v.series && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">2-part series</span>}</span>
+                      <span className="block text-[11px] text-slate-400 font-mono break-all">{v.rawName}</span>
+                      {v.lastUsedAt ? (
+                        <span className={`block text-[11px] ${resting ? "text-amber-700" : "text-slate-500"}`}>
+                          In {v.uses} {v.uses === 1 ? "post" : "posts"}, last {v.lastUsedAt.slice(0, 10)} · {resting ? `rests until ${rest}` : "free to reuse"}
+                        </span>
+                      ) : (
+                        <span className="block text-[11px] text-green-700">Not used yet</span>
+                      )}
+                      {v.notes && <span className="block text-[11px] text-slate-500">{v.notes.slice(0, 80)}</span>}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-            <label className="flex items-center gap-2 text-sm mt-3">
+            <label className="flex items-start gap-2 text-sm mt-3">
+              <input type="checkbox" className="mt-1" disabled={busy} checked={fillOthers} onChange={(e) => setFillOthers(e.target.checked)} />
+              <span>If video slots are left over, fill them with other approved videos — newest first, and one used in the last 30 days rests until its month is up</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm mt-1">
               <input type="checkbox" disabled={busy} checked={reuse} onChange={(e) => setReuse(e.target.checked)} />
-              If I run out, reuse the picked videos instead of leaving slots empty
+              Reuse the videos I ticked again if I still run out
             </label>
           </>
+        )}
+        {planner.hiddenVideos.length > 0 && (
+          <details className="mt-3 text-xs text-slate-600">
+            <summary className="cursor-pointer font-medium text-amber-700">{planner.hiddenVideos.length} approved {planner.hiddenVideos.length === 1 ? "video isn't" : "videos aren't"} offered here — why?</summary>
+            <ul className="list-disc pl-5 mt-1 space-y-0.5">
+              {planner.hiddenVideos.map((h) => <li key={h.name}><span className="font-mono">{h.name}</span> — {h.reason}</li>)}
+            </ul>
+          </details>
         )}
       </div>
 
       <div className={card}>
         <h3 className="font-semibold text-[#1A3A5C] mb-2">Preview of the month</h3>
-        <p className="text-xs text-slate-500 mb-3">This is what the month will look like. It updates as you change the settings above, and costs nothing until you press the button below.</p>
-        <MonthGrid month={month} items={gridItems} windows={planner.windows} />
+        <p className="text-xs text-slate-500 mb-3">This is what the month will look like. It updates as you change the settings above, and costs nothing until you press the button below. Drag a written post to another day to move it.</p>
+        <MonthGrid month={month} items={gridItems} windows={planner.windows} onMove={moveDraft} />
       </div>
 
       <div className={card}>
@@ -296,6 +378,61 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
         {progress && <span className="text-sm text-slate-500">{progress}</span>}
         {slots.length === 0 && !problem && <span className="text-sm text-slate-500">Nothing left to plan in this month.</span>}
       </div>
+
+
+      {planId && monthDrafts.length > 0 && (
+        <div className={card}>
+          <h3 className="font-semibold text-[#1A3A5C] mb-1">Approve the month</h3>
+          <p className="text-sm text-slate-600">
+            {draftCount} written {draftCount === 1 ? "draft is" : "drafts are"} waiting for you
+            {liveCount > 0 && <>, {liveCount} approved and waiting to post</>}
+            {postedCount > 0 && <>, {postedCount} already posted</>}.
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Approving sends each post out at its time. Anything rated high risk, with banned words, or missing an approved video stays a draft with the reason shown. Instagram pictures are made automatically after you approve.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 mt-3">
+            {confirm === "approve" ? (
+              <>
+                <span className="text-sm font-medium text-slate-700">Release {draftCount} posts to publish at their times?</span>
+                <button onClick={() => runPlanAction("approve")} disabled={busy} className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{busy ? "Approving…" : "Yes, approve them"}</button>
+                <button onClick={() => setConfirm(null)} disabled={busy} className="text-sm text-slate-500 underline">Cancel</button>
+              </>
+            ) : confirm === "pull" ? (
+              <>
+                <span className="text-sm font-medium text-slate-700">Put {liveCount} unposted posts back to draft?</span>
+                <button onClick={() => runPlanAction("pull")} disabled={busy} className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50">{busy ? "Working…" : "Yes, pull them back"}</button>
+                <button onClick={() => setConfirm(null)} disabled={busy} className="text-sm text-slate-500 underline">Cancel</button>
+              </>
+            ) : (
+              <>
+                {draftCount > 0 && <button onClick={() => { setReleased(null); setPulledBack(null); setConfirm("approve"); }} disabled={busy} className="px-5 py-2.5 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">Approve all {draftCount} drafts</button>}
+                {liveCount > 0 && <button onClick={() => { setReleased(null); setPulledBack(null); setConfirm("pull"); }} disabled={busy} className="px-4 py-2 rounded-lg border border-red-300 text-red-700 text-sm font-medium hover:bg-red-50">Pull back unposted posts</button>}
+              </>
+            )}
+          </div>
+          {released && (
+            <div className="mt-3 text-sm text-slate-700">
+              <p className="font-semibold text-green-700">{released.scheduled} scheduled{released.waitingForImage > 0 && `, ${released.waitingForImage} waiting for their Instagram picture`}.</p>
+              {released.held.length > 0 && (
+                <div className="mt-1">
+                  <p className="font-semibold text-amber-700">{released.held.length} held back as drafts:</p>
+                  <ul className="list-disc pl-5 text-xs text-slate-600">
+                    {released.held.map((h) => {
+                      const d = drafts.find((x) => x.id === h.id);
+                      return <li key={h.id}>{(d?.hook || d?.caption || "A post").slice(0, 60)} — {h.reason}</li>;
+                    })}
+                  </ul>
+                </div>
+              )}
+              <a href="/admin/social?tab=plan" className="inline-block mt-2 font-semibold text-[#1A3A5C] underline">Reload the preview</a>
+            </div>
+          )}
+          {pulledBack !== null && (
+            <p className="mt-3 text-sm text-slate-700">{pulledBack} posts are back to drafts. <a href="/admin/social?tab=plan" className="font-semibold text-[#1A3A5C] underline">Reload the preview</a></p>
+          )}
+        </div>
+      )}
 
       {results && (
         <div className={card}>

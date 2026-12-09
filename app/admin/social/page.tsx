@@ -73,6 +73,7 @@ export default async function AdminSocialPage({ searchParams }: { searchParams: 
           connected: ctx.connected,
           videos: ctx.videos,
           part2ById: ctx.part2ById,
+          hiddenVideos: ctx.hiddenVideos,
           windows: ctx.windows,
           campaignPosts: preview.campaignPosts,
           drafts: preview.drafts,

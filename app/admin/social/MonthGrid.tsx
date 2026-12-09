@@ -6,7 +6,7 @@ import type { CampaignWindow } from "@/lib/social/campaignPosts";
 // A month laid out as a grid — used by the Plan tab's preview. Pure display: the caller decides what
 // goes on each day. Days are UTC days, the same ones the planner schedules by.
 
-export type GridKind = "campaign" | "planned" | "video" | "video-empty" | "draft";
+export type GridKind = "campaign" | "planned" | "video" | "video-empty" | "draft" | "scheduled" | "posted";
 
 export interface GridItem {
   id: string;
@@ -18,6 +18,8 @@ export interface GridItem {
   /** Second line: product, campaign name, status. */
   sub?: string;
   product?: string | null;
+  /** A written post that can be dragged to another day. */
+  movable?: boolean;
 }
 
 const KIND_STYLE: Record<GridKind, string> = {
@@ -26,6 +28,8 @@ const KIND_STYLE: Record<GridKind, string> = {
   video: "bg-green-100 text-green-900 border border-green-400",
   "video-empty": "bg-red-50 text-red-700 border border-dashed border-red-400",
   draft: "bg-amber-50 text-amber-900 border border-amber-300",
+  scheduled: "bg-sky-100 text-sky-900 border border-sky-400",
+  posted: "bg-slate-200 text-slate-600 border border-slate-300",
 };
 export const KIND_LABEL: Record<GridKind, string> = {
   campaign: "Campaign post",
@@ -33,6 +37,8 @@ export const KIND_LABEL: Record<GridKind, string> = {
   video: "Approved video",
   "video-empty": "Needs a video",
   draft: "Written draft",
+  scheduled: "Approved, will post",
+  posted: "Posted",
 };
 const SHORT: Record<SocialPlatform, string> = { facebook: "FB", instagram: "IG", tiktok: "TT", youtube: "YT" };
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -43,7 +49,7 @@ const hourLabel = (iso: string) => {
   return `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "a" : "p"}`;
 };
 
-export default function MonthGrid({ month, items, windows = [] }: { month: string; items: GridItem[]; windows?: CampaignWindow[] }) {
+export default function MonthGrid({ month, items, windows = [], onMove }: { month: string; items: GridItem[]; windows?: CampaignWindow[]; onMove?: (itemId: string, newAtISO: string) => void }) {
   const [y, m] = month.split("-").map(Number);
   const first = new Date(Date.UTC(y, m - 1, 1));
   const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -73,11 +79,31 @@ export default function MonthGrid({ month, items, windows = [] }: { month: strin
           if (!d) return <div key={i} className="bg-slate-50 min-h-24" />;
           const list = byDay.get(dayKey(d)) ?? [];
           return (
-            <div key={i} className={`bg-white min-h-24 p-1 ${inCampaign(d) ? "border-t-2 border-purple-300" : ""}`}>
+            <div
+              key={i}
+              className={`bg-white min-h-24 p-1 ${inCampaign(d) ? "border-t-2 border-purple-300" : ""}`}
+              onDragOver={onMove ? (e) => e.preventDefault() : undefined}
+              onDrop={
+                onMove
+                  ? (e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/plain");
+                      const item = items.find((x) => x.id === id);
+                      // Same time of day, new day.
+                      if (item?.movable && item.at.slice(0, 10) !== dayKey(d)) onMove(id, `${dayKey(d)}T${item.at.slice(11)}`);
+                    }
+                  : undefined
+              }
+            >
               <div className="text-[11px] text-slate-400 mb-0.5">{d.getUTCDate()}</div>
               <div className="space-y-1">
                 {list.map((it) => (
-                  <div key={it.id} className={`rounded px-1 py-0.5 leading-tight ${KIND_STYLE[it.kind]}`} title={`${it.title}${it.sub ? ` — ${it.sub}` : ""}`}>
+                  <div
+                    key={it.id}
+                    draggable={!!onMove && !!it.movable}
+                    onDragStart={(e) => e.dataTransfer.setData("text/plain", it.id)}
+                    className={`rounded px-1 py-0.5 leading-tight ${KIND_STYLE[it.kind]} ${onMove && it.movable ? "cursor-grab" : ""}`}
+                    title={`${it.title}${it.sub ? ` — ${it.sub}` : ""}`}>
                     <span className="font-semibold">{it.platform ? SHORT[it.platform] : "—"}</span> <span className="opacity-70">{hourLabel(it.at)}</span>
                     <div className="truncate">{it.title}</div>
                     {it.sub && <div className="truncate opacity-70">{it.sub}</div>}

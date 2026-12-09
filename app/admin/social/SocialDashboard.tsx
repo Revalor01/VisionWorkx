@@ -151,6 +151,16 @@ export default function SocialDashboard({
             videoJobs={initialVideoJobs}
             linkedinPosts={linkedInPosts}
             campaignPostNames={Object.fromEntries((planner?.campaignPosts ?? []).map((p) => [p.id, p.campaignName]))}
+            onReschedule={
+              isAdmin
+                ? async (id, scheduledAt) => {
+                    const res = await fetch(`/api/social/content/${id}/reschedule`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt }) });
+                    const body = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+                    setContent((prev) => prev.map((c) => (c.id === id ? { ...c, scheduled_at: body.scheduledAt } : c)));
+                  }
+                : undefined
+            }
           />
         )}
         {tab === "performance" && <PerformanceTab brands={brands} />}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSlots, configProblem, isKidsProduct, monthWeeks, normalizeConfig, summarizeSlots, weekLabel, type PlanConfig } from "./monthPlan";
+import { buildSlots, configProblem, planStandsDown, isKidsProduct, monthWeeks, normalizeConfig, summarizeSlots, weekLabel, type PlanConfig } from "./monthPlan";
 
 const NOW = new Date("2026-11-20T00:00:00Z");
 const base: PlanConfig = {
@@ -11,6 +11,7 @@ const base: PlanConfig = {
   videoAssetIds: [],
   reuseVideos: false,
   includeCampaignProducts: false,
+  fillWithOthers: false,
 };
 
 describe("monthWeeks", () => {
@@ -169,5 +170,40 @@ describe("2-part video series", () => {
     expect(v).toHaveLength(1);
     expect(v[0].videoAssetId).toBeNull();
     expect(v[0].part).toBeUndefined();
+  });
+});
+
+describe("planStandsDown", () => {
+  const plans = [{ brand_id: "b1", month: "2026-12", status: "built" }, { brand_id: "b2", month: "2026-12", status: "planning" }, { brand_id: "b3", month: "2027-01", status: "approved" }];
+  const now = new Date("2026-12-10T12:00:00Z");
+  it("stands down for a built or approved plan this month", () => expect(planStandsDown(plans, "b1", now)).toBe(true));
+  it("not for a plan still being set up, another month, or another brand", () => {
+    expect(planStandsDown(plans, "b2", now)).toBe(false);
+    expect(planStandsDown(plans, "b3", now)).toBe(false);
+    expect(planStandsDown(plans, "other", now)).toBe(false);
+  });
+});
+
+describe("filling empty video slots with other approved videos", () => {
+  const cfg = { ...base, videosPerWeek: 1, fillWithOthers: true, videoAssetIds: [] as string[] };
+  const ids = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video").map((x) => x.videoAssetId);
+  it("uses unpicked videos newest first, each once", () => {
+    const fb = [{ id: "new", lastUsedAt: null }, { id: "old", lastUsedAt: null }];
+    expect(ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb))).toEqual(["new", "old", null, null, null]);
+  });
+  it("lets a used video rest for 30 days, then free it up", () => {
+    const fb = [{ id: "resting", lastUsedAt: "2026-12-05T00:00:00Z" }];
+    const got = ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb));
+    // Used Dec 5, it rests until Jan 4, so no December slot may take it.
+    expect(got.every((x) => x === null)).toBe(true);
+  });
+  it("frees a video whose month is up before the slot date", () => {
+    const fb = [{ id: "rested", lastUsedAt: "2026-11-01T00:00:00Z" }];
+    expect(ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb))[0]).toBe("rested");
+  });
+  it("picked videos come first and the fallback follows; turning it off leaves slots empty", () => {
+    const fb = [{ id: "other", lastUsedAt: null }];
+    expect(ids(buildSlots({ ...cfg, videoAssetIds: ["mine"] }, "2026-12", {}, NOW, undefined, {}, fb)).slice(0, 2)).toEqual(["mine", "other"]);
+    expect(ids(buildSlots({ ...cfg, fillWithOthers: false }, "2026-12", {}, NOW, undefined, {}, fb)).every((x) => x === null)).toBe(true);
   });
 });
