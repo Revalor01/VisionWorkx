@@ -4,6 +4,8 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Social: clean up old drafts.** Content tab (owner only) has a "Clean up old drafts" button. It lists plain drafts, all ticked; untick any to keep, then one red button deletes the rest. Monthly-plan posts, Renaissance campaign posts and anything approved, scheduled, posted or failed are never listed, and the server re-checks every id before deleting. `/api/social/drafts/cleanup`, `lib/social/draftCleanup.ts`. No migration, no env vars.
+
 - **Social planner: settings no longer reset.** The Plan tab's choices (videos and posts per week, products, platforms, themes, picked videos) were thrown away when you switched to another tab (e.g. the Video tab to approve a video) or changed the month, and fell back to the defaults (1 video, 5 posts a week). The Plan tab now stays loaded when you switch tabs, and each month remembers its own settings for as long as the page is open. Settings are still only *saved* when you press Write these as drafts, so a full page reload goes back to the last saved plan. No migration, no env vars.
 
 - **Social planner: videos from any brand except Revalor Kids.** The Plan tab's video picker (and the fill-in of empty video slots) now offers approved videos made under VisionWorkx, Revalor Wellness and the other brands, not only Revalor LLC's own. Revalor Kids videos, and any video tagged to a Kids product, are never offered. The posts are still written and published as Revalor LLC; publishing reads a video by its id, so the brand it was made under doesn't matter. The "why isn't it offered" list now only names Kids-brand videos, Kids products, videos not Ready and incomplete series. No migration, no env vars.

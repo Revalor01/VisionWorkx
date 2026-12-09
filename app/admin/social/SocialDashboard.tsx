@@ -128,6 +128,7 @@ export default function SocialDashboard({
         {tab === "brands" && <BrandsTab brands={brands} setBrands={setBrands} />}
         {tab === "content" && (
           <ContentTab
+            isAdmin={isAdmin}
             brands={brands}
             content={content}
             setContent={setContent}
