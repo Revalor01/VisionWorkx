@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import DraftCleanup from "./DraftCleanup";
 import { useRouter } from "next/navigation";
 import type { SocialBrand, SocialContent, SocialContentStatus, SocialPlatform, SocialVideoAsset } from "@/lib/database.types";
 import MediaSpendCard from "./MediaSpendCard";
@@ -48,7 +49,9 @@ export default function ContentTab({
   setContent,
   videoAssets,
   setVideoAssets,
+  isAdmin = false,
 }: {
+  isAdmin?: boolean;
   brands: SocialBrand[];
   content: SocialContent[];
   setContent: React.Dispatch<React.SetStateAction<SocialContent[]>>;
@@ -393,6 +396,7 @@ export default function ContentTab({
             >
               Competitor Watch
             </button>
+            {isAdmin && <DraftCleanup brands={brands} setContent={setContent} />}
             <button
               onClick={importCompetitorWatch}
               disabled={importBusy}

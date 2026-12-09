@@ -88,3 +88,9 @@ qa({ id: "visionworkx/social/reschedule-requires-admin", area: "Social", title: 
   const res = await request.post(`/api/social/content/${id}/reschedule`, { data: { scheduledAt: new Date(Date.now() + 864e5).toISOString() } });
   expect(res.status()).toBe(401);
 });
+
+qa({ id: "visionworkx/social/draft-cleanup-requires-admin", area: "Social", title: "Listing or deleting old drafts needs the admin" }, async ({ request }) => {
+  expect((await request.get("/api/social/drafts/cleanup")).status()).toBe(401);
+  const res = await request.post("/api/social/drafts/cleanup", { data: { ids: ["00000000-0000-4000-8000-000000000000"] } });
+  expect(res.status()).toBe(401);
+});
