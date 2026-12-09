@@ -1,4 +1,6 @@
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
+import type { CampaignWindow } from "@/lib/social/campaignPosts";
+import { productBlocked } from "@/lib/social/campaignPosts";
 
 // Monthly content planner (Social > Plan). Pure: turns the owner's choices into a
 // list of dated slots. The build endpoint (lib/social/monthPlanBuild) fills the
@@ -39,6 +41,15 @@ export interface PlanConfig {
   videoAssetIds: string[];
   /** When there are fewer picked videos than video slots, reuse them instead of leaving slots empty. */
   reuseVideos: boolean;
+  /** Also write about a product while a Renaissance campaign is promoting it (off: the campaign has it covered). */
+  includeCampaignProducts: boolean;
+}
+
+/** What Renaissance campaigns already have in the month, so the plan fills only the empty spots. */
+export interface CampaignContext {
+  windows: CampaignWindow[];
+  /** Campaign posts already scheduled (any platform). */
+  posts: { at: string; platform: SocialPlatform }[];
 }
 
 export interface PlanSlot {
@@ -100,22 +111,20 @@ const clampInt = (v: unknown, min: number, max: number, fallback: number): numbe
 };
 
 /**
- * Raw request body → a safe PlanConfig. Products are cut to the allowed list (kids never pass) and to
- * the ones not already covered by a live Renaissance campaign; platforms to the connected ones; videos
+ * Raw request body → a safe PlanConfig. Products are cut to the allowed list (kids never pass); platforms to the connected ones; videos
  * to the approved, non-kids videos of this brand. Returns what was dropped so the screen can say so.
  */
 export function normalizeConfig(
   raw: unknown,
-  allowed: { connectedPlatforms: SocialPlatform[]; eligibleVideoIds: string[]; coveredProducts?: SocialVideoProduct[] },
+  allowed: { connectedPlatforms: SocialPlatform[]; eligibleVideoIds: string[] },
 ): { config: PlanConfig; droppedProducts: string[] } {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const covered = new Set(allowed.coveredProducts ?? []);
 
   const askedProducts = Array.isArray(r.products) ? (r.products as unknown[]) : [];
   const products: SocialVideoProduct[] = [];
   const droppedProducts: string[] = [];
   for (const p of askedProducts) {
-    if (!isPlannerProduct(p) || covered.has(p)) {
+    if (!isPlannerProduct(p)) {
       if (typeof p === "string") droppedProducts.push(p);
       continue;
     }
@@ -146,6 +155,7 @@ export function normalizeConfig(
       weekThemes,
       videoAssetIds,
       reuseVideos: r.reuseVideos === true,
+      includeCampaignProducts: r.includeCampaignProducts === true,
     },
     droppedProducts,
   };
@@ -173,6 +183,8 @@ function futureDays(week: MonthWeek, now: Date): Date[] {
   return days;
 }
 
+const dayKeyUtc = (d: Date): string => d.toISOString().slice(0, 10);
+
 /** How many of `perWeek` fall in a week with `daysLeft` usable days (same daily rate; at least 1 when asked for any). */
 function scaledCount(perWeek: number, daysLeft: number): number {
   if (perWeek <= 0 || daysLeft <= 0) return 0;
@@ -190,11 +202,17 @@ export function buildSlots(
   /** Product of each eligible video (studio_product), by video id. Unknown → company-wide. */
   videoProductById: Record<string, SocialVideoProduct | null>,
   now: Date = new Date(),
+  campaign?: CampaignContext,
 ): PlanSlot[] {
   const products = config.products.filter((p) => isPlannerProduct(p));
   const textPlatforms = config.platforms.filter((p) => TEXT_PLATFORMS.includes(p));
   const videoPlatforms = config.platforms.filter((p) => VIDEO_PLATFORMS.includes(p));
   const slots: PlanSlot[] = [];
+
+  const windows = config.includeCampaignProducts ? [] : campaign?.windows ?? [];
+  const campaignPosts = campaign?.posts ?? [];
+  // Days where a campaign already posts on a platform: the plan keeps off those.
+  const occupied = new Set(campaignPosts.map((p) => `${p.platform}|${dayKeyUtc(new Date(p.at))}`));
 
   let postCounter = 0;
   let videoCounter = 0;
@@ -207,20 +225,39 @@ export function buildSlots(
     const dayAt = (day: Date, hour: number) => new Date(day.getTime() + hour * 3_600_000).toISOString();
 
     // Written posts: spread evenly over the usable days, up to 3 a day at the preferred hours.
-    const postCount = products.length && textPlatforms.length ? Math.min(scaledCount(config.postsPerWeek, days.length), days.length * HOURS_UTC.length) : 0;
+    // Campaign posts already scheduled this week count toward the quota, so the plan only fills what's left.
+    const weekEnd = week.start.getTime() + week.days * DAY_MS;
+    const campaignThisWeek = campaignPosts.filter((p) => {
+      const t = new Date(p.at).getTime();
+      return t > now.getTime() && t >= week.start.getTime() && t < weekEnd && TEXT_PLATFORMS.includes(p.platform);
+    }).length;
+    const wanted = products.length && textPlatforms.length ? Math.min(scaledCount(config.postsPerWeek, days.length), days.length * HOURS_UTC.length) : 0;
+    const postCount = Math.max(0, wanted - campaignThisWeek);
     const perDay = new Map<number, number>();
     for (let k = 0; k < postCount; k++) {
-      const dayIdx = Math.min(days.length - 1, Math.floor(((k + 0.5) * days.length) / postCount));
-      const nth = perDay.get(dayIdx) ?? 0;
-      perDay.set(dayIdx, nth + 1);
-      slots.push({
-        week: week.index,
-        at: dayAt(days[dayIdx], HOURS_UTC[nth]),
-        platform: textPlatforms[postCounter % textPlatforms.length],
-        product: products[postCounter % products.length],
-        kind: "post",
-        videoAssetId: null,
-      });
+      const firstDay = Math.min(days.length - 1, Math.floor(((k + 0.5) * days.length) / postCount));
+      // Nudge to a day where some text platform and a posting hour are free (campaign posts keep their spots).
+      let placed: { dayIdx: number; platform: SocialPlatform; nth: number } | null = null;
+      for (let step = 0; step < days.length && !placed; step++) {
+        const dayIdx = (firstDay + step) % days.length;
+        const nth = perDay.get(dayIdx) ?? 0;
+        if (nth >= HOURS_UTC.length) continue;
+        for (let i = 0; i < textPlatforms.length && !placed; i++) {
+          const platform = textPlatforms[(postCounter + i) % textPlatforms.length];
+          if (!occupied.has(`${platform}|${dayKeyUtc(days[dayIdx])}`)) placed = { dayIdx, platform, nth };
+        }
+      }
+      if (!placed) continue;
+      const at = dayAt(days[placed.dayIdx], HOURS_UTC[placed.nth]);
+      // Rotate through the products, skipping any a campaign is promoting at that moment.
+      let product: SocialVideoProduct | null = null;
+      for (let i = 0; i < products.length && !product; i++) {
+        const candidate = products[(postCounter + i) % products.length];
+        if (!productBlocked(windows, candidate, new Date(at))) product = candidate;
+      }
+      if (!product) continue;
+      perDay.set(placed.dayIdx, placed.nth + 1);
+      slots.push({ week: week.index, at, platform: placed.platform, product, kind: "post", videoAssetId: null });
       postCounter++;
     }
 
