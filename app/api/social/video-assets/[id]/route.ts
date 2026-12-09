@@ -53,6 +53,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     // Moving a video back out of Ready/Posted takes the approval off: it's no longer the finished cut.
     if (body.status !== "ready" && body.status !== "posted") update.approved_at = null;
   }
+  const clearsApproval = update.approved_at === null;
   if (body.notes !== undefined) update.notes = body.notes;
   if (body.finalPath !== undefined) update.final_path = body.finalPath;
   if (body.editorEmail !== undefined) update.editor_email = body.editorEmail;
@@ -60,20 +61,29 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const service = createServiceClient();
 
   // Approve / unapprove (owner pick for the monthly planner). Only a finished video can be approved.
-  if (body.approved !== undefined) {
-    if (body.approved) {
-      const { data: current } = await service
-        .from("social_video_assets")
-        .select("status, final_path")
-        .eq("id", params.id)
-        .maybeSingle();
-      if (!current) return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+  // A 2-part series is approved (and unapproved) as a pair, and only when both parts are finished.
+  let seriesIds: string[] = [params.id];
+  if (body.approved !== undefined || clearsApproval) {
+    const { data: current } = await service
+      .from("social_video_assets")
+      .select("status, final_path, series_id")
+      .eq("id", params.id)
+      .maybeSingle();
+    if (!current) return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+    if (current.series_id) {
+      const { data: parts } = await service.from("social_video_assets").select("id, status").eq("series_id", current.series_id);
+      seriesIds = (parts ?? []).map((p) => p.id);
+      if (body.approved === true && (parts ?? []).some((p) => p.id !== params.id && p.status !== "ready" && p.status !== "posted")) {
+        return NextResponse.json({ error: "Both parts of the series must be Ready before you can approve it." }, { status: 400 });
+      }
+    }
+    if (body.approved === true) {
       const finalStatus = body.status ?? current.status;
       if (finalStatus !== "ready" && finalStatus !== "posted") {
         return NextResponse.json({ error: "Only a Ready video can be approved." }, { status: 400 });
       }
       update.approved_at = new Date().toISOString();
-    } else {
+    } else if (body.approved === false) {
       update.approved_at = null;
     }
   }
@@ -87,6 +97,12 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+
+  // The other part of a series follows the approval (or its removal) so the pair never disagrees.
+  const siblings = seriesIds.filter((id) => id !== params.id);
+  if (siblings.length > 0 && "approved_at" in update) {
+    await service.from("social_video_assets").update({ approved_at: update.approved_at ?? null, updated_at: update.updated_at }).in("id", siblings);
+  }
 
   return NextResponse.json({ ok: true });
 }

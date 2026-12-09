@@ -44,7 +44,8 @@ export default function HelpTab() {
           videos a week. Add a theme for any week if you want one.
         </Step>
         <Step n={2}>
-          Videos come only from ones you approved: on the <strong className="text-[#1A3A5C]">Video</strong> tab press{" "}
+          For a longer story, make a <strong className="text-[#1A3A5C]">2-part series</strong> in Studio (two 15-second videos, about $10). Approve
+          them together on the Video tab; the plan posts Part 1 and then Part 2 the next day. Videos come only from ones you approved: on the <strong className="text-[#1A3A5C]">Video</strong> tab press{" "}
           <strong className="text-[#1A3A5C]">Approve this video</strong>, then tick them on the Plan tab.
         </Step>
         <Step n={3}>

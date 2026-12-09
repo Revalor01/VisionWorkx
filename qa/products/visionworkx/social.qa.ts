@@ -69,3 +69,10 @@ qa({ id: "visionworkx/social/month-plan-build-requires-admin", area: "Social", t
   const res = await request.post(`/api/social/plan/${id}/build`, { data: { week: 0 } });
   expect(res.status()).toBe(401);
 });
+
+qa({ id: "visionworkx/social/studio-series-requires-admin", area: "Social", title: "Starting a 2-part video series needs the admin" }, async ({ request }) => {
+  const res = await request.post("/api/social/video-assets/studio-generate", {
+    data: { brandId: "00000000-0000-4000-8000-000000000000", product: "visionworkx", prompt: "qa", series: true },
+  });
+  expect(res.status()).toBe(401);
+});

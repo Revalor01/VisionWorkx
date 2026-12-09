@@ -22,7 +22,9 @@ import {
 export interface PlannerInfo {
   brandName: string;
   connected: SocialPlatform[];
-  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string }[];
+  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string; series: boolean }[];
+  /** Part 1's id → Part 2's id for the approved 2-part series. */
+  part2ById: Record<string, string>;
   /** Live or upcoming campaigns with Social included. */
   windows: CampaignWindow[];
   /** Posts campaigns already scheduled, across the months that can be planned. */
@@ -82,7 +84,7 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const weeks = monthWeeks(month);
   const monthCampaignPosts = planner.campaignPosts.filter((p) => p.at.startsWith(month));
   const monthDrafts = planner.drafts.filter((d) => d.at.startsWith(month));
-  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) });
+  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) }, planner.part2ById);
   // A week that already has written drafts shows them instead of planned spots (the builder never rewrites it).
   const writtenWeeks = new Set(monthDrafts.map((d) => Math.floor((Number(d.at.slice(8, 10)) - 1) / 7)));
   const videoName = (id: string | null) => planner.videos.find((v) => v.id === id)?.rawName ?? "";
@@ -94,7 +96,7 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
       .map((s, i): GridItem =>
         s.kind === "video"
           ? s.videoAssetId
-            ? { id: `v-${i}`, at: s.at, kind: "video", platform: s.platform, title: PRODUCT_LABEL[s.product], sub: videoName(s.videoAssetId) }
+            ? { id: `v-${i}`, at: s.at, kind: "video", platform: s.platform, title: s.part ? `${PRODUCT_LABEL[s.product]} · Part ${s.part}/2` : PRODUCT_LABEL[s.product], sub: s.part === 2 ? "series" : videoName(s.videoAssetId) }
             : { id: `v-${i}`, at: s.at, kind: "video-empty", platform: s.platform, title: "Needs an approved video" }
           : { id: `p-${i}`, at: s.at, kind: "planned", platform: s.platform, title: PRODUCT_LABEL[s.product], sub: "not written yet" },
       ),
@@ -212,13 +214,13 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
           <p className="text-sm text-slate-500">No approved videos yet. Open the Video tab, and press <strong>Approve this video</strong> on the ones you want. Video slots stay empty until you do.</p>
         ) : (
           <>
-            <p className="text-xs text-slate-500 mb-2">Tick the videos for this month. They are placed in the order shown, one per video slot.</p>
+            <p className="text-xs text-slate-500 mb-2">Tick the videos for this month. They are placed in the order shown, one per video slot. A 2-part series fills two days: Part 1, then Part 2 the next day.</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {planner.videos.map((v) => (
                 <label key={v.id} className="flex items-start gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm">
                   <input type="checkbox" className="mt-1" disabled={busy} checked={videoIds.includes(v.id)} onChange={() => setVideoIds(toggle(videoIds, v.id))} />
                   <span>
-                    <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}</span>
+                    <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}{v.series && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">2-part series</span>}</span>
                     <span className="block text-[11px] text-slate-400 font-mono break-all">{v.rawName}</span>
                     {v.notes && <span className="block text-[11px] text-slate-500">{v.notes.slice(0, 80)}</span>}
                   </span>

@@ -131,15 +131,19 @@ export default function VideoTab({
       setError(body.error ?? `HTTP ${res.status}`);
       return;
     }
-    setVideoAssets((prev) =>
-      prev.map((v) => {
-        if (v.id !== id) return v;
-        const next = { ...v, ...(patch.status ? { status: patch.status } : {}), ...(patch.finalPath ? { final_path: patch.finalPath } : {}) };
-        if (patch.approved !== undefined) next.approved_at = patch.approved ? new Date().toISOString() : null;
-        else if (patch.status && patch.status !== "ready" && patch.status !== "posted") next.approved_at = null;
+    setVideoAssets((prev) => {
+      const target = prev.find((v) => v.id === id);
+      const clears = patch.approved === false || (!!patch.status && patch.status !== "ready" && patch.status !== "posted");
+      return prev.map((v) => {
+        // The other part of a 2-part series follows the approval, as the server does.
+        const sibling = !!target?.series_id && v.series_id === target.series_id;
+        if (v.id !== id && !(sibling && (patch.approved !== undefined || clears))) return v;
+        const next = v.id === id ? { ...v, ...(patch.status ? { status: patch.status } : {}), ...(patch.finalPath ? { final_path: patch.finalPath } : {}) } : { ...v };
+        if (patch.approved === true) next.approved_at = new Date().toISOString();
+        else if (clears) next.approved_at = null;
         return next;
-      })
-    );
+      });
+    });
   }
 
   async function deleteAsset(id: string) {
@@ -228,7 +232,10 @@ export default function VideoTab({
                 </span>
               </span>
             </div>
-            <p className="text-xs text-slate-400 mb-3 font-mono">{asset.raw_path.split("/").pop()}</p>
+            <p className="text-xs text-slate-400 mb-3 font-mono">
+              {asset.series_part && <span className="font-sans font-semibold text-violet-700 mr-1">Part {asset.series_part} of 2 ·</span>}
+              {asset.raw_path.split("/").pop()}
+            </p>
             {asset.status === "failed" && asset.notes && (
               <p className="text-xs text-red-600 mb-2">{asset.notes}</p>
             )}
@@ -293,7 +300,7 @@ export default function VideoTab({
                   asset.approved_at ? "border border-green-600 text-green-700 hover:bg-green-50" : "bg-green-600 text-white hover:bg-green-700"
                 }`}
               >
-                {asset.approved_at ? "Approved ✓ (click to unapprove)" : "Approve this video"}
+                {asset.approved_at ? "Approved ✓ (click to unapprove)" : asset.series_id ? "Approve this series (both parts)" : "Approve this video"}
               </button>
             )}
 
