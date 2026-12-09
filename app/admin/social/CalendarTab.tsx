@@ -52,6 +52,8 @@ interface ActivityEvent {
   href: string | null;
   /** Only set for kind === "social" - which channel the post went/goes out on. */
   platform?: SocialPlatform;
+  /** The social_content id, when the post can be dragged to another day (our own, not posted yet). */
+  movableId?: string;
 }
 
 const KIND_LABEL: Record<ActivityKind, string> = {
@@ -131,10 +133,13 @@ export default function CalendarTab({
   videoJobs,
   linkedinPosts = [],
   campaignPostNames = {},
+  onReschedule,
 }: {
   linkedinPosts?: LinkedInPost[];
   // social_content ids Renaissance campaigns created → the campaign's name.
   campaignPostNames?: Record<string, string>;
+  // Drag a not-yet-posted post to another day: called with the post id and its new time (ISO).
+  onReschedule?: (id: string, scheduledAt: string) => Promise<void>;
   brands: SocialBrand[];
   content: SocialContent[];
   blogPosts: BlogPostCalendarRow[];
@@ -146,6 +151,7 @@ export default function CalendarTab({
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState("");
   const [activeKinds, setActiveKinds] = useState<Set<ActivityKind>>(
     () => new Set<ActivityKind>(["social", "renaissance", "linkedin", "video", "blog", "campaign"])
   );
@@ -175,6 +181,8 @@ export default function CalendarTab({
         status: calendarStatus(c),
         href: null,
         platform: c.platform,
+        // Campaign posts belong to Renaissance and posts already out can't move; only ones with a time can be dropped elsewhere.
+        movableId: !campaignName && c.scheduled_at && (c.status === "draft" || c.status === "approved" || c.status === "scheduled") ? c.id : undefined,
       });
     }
 
@@ -317,6 +325,8 @@ export default function CalendarTab({
         </button>
       </div>
 
+      {moveError && <p className="text-sm text-red-600 mb-2">{moveError}</p>}
+      {onReschedule && <p className="text-[11px] text-slate-400 mb-2">Drag a post that hasn&apos;t gone out yet to another day to move it. Campaign posts are managed in Renaissance.</p>}
       <div className="grid grid-cols-7 gap-1 mb-4 rounded-lg border border-[#B8860B] p-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d} className="text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400 py-1">
@@ -330,10 +340,33 @@ export default function CalendarTab({
           const isToday = key === todayKey;
           const isSelected = key === selectedDay;
           return (
-            <button
+            <div
               key={i}
+              role="button"
+              tabIndex={0}
               onClick={() => setSelectedDay(key === selectedDay ? null : key)}
-              className={`min-h-[84px] rounded-lg border p-1.5 text-left align-top transition-colors ${
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedDay(key === selectedDay ? null : key);
+                }
+              }}
+              onDragOver={onReschedule ? (e) => e.preventDefault() : undefined}
+              onDrop={
+                onReschedule
+                  ? (e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/plain");
+                      const ev = events.find((x) => x.movableId === id);
+                      if (!ev || dayKey(ev.date) === key) return;
+                      // Same time of day, new day.
+                      const moved = new Date(date.getFullYear(), date.getMonth(), date.getDate(), ev.date.getHours(), ev.date.getMinutes());
+                      setMoveError("");
+                      onReschedule(id, moved.toISOString()).catch((err: Error) => setMoveError(err.message));
+                    }
+                  : undefined
+              }
+              className={`cursor-pointer min-h-[84px] rounded-lg border p-1.5 text-left align-top transition-colors ${
                 isSelected
                   ? "border-purple-500 bg-purple-50"
                   : isToday
@@ -346,14 +379,19 @@ export default function CalendarTab({
               </span>
               <div className="mt-1 space-y-0.5">
                 {dayEvents.slice(0, 3).map((e) => (
-                  <div key={e.id} className="flex items-center gap-1">
+                  <div
+                    key={e.id}
+                    className={`flex items-center gap-1 ${e.movableId && onReschedule ? "cursor-grab" : ""}`}
+                    draggable={!!e.movableId && !!onReschedule}
+                    onDragStart={(ev) => e.movableId && ev.dataTransfer.setData("text/plain", e.movableId)}
+                  >
                     <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${KIND_DOT[e.kind]}`} />
                     <span className="text-[10px] text-slate-500 truncate">{e.title}</span>
                   </div>
                 ))}
                 {dayEvents.length > 3 && <p className="text-[10px] text-slate-400">+{dayEvents.length - 3} more</p>}
               </div>
-            </button>
+            </div>
           );
         })}
       </div>

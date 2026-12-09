@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSlots, configProblem, isKidsProduct, monthWeeks, normalizeConfig, summarizeSlots, weekLabel, type PlanConfig } from "./monthPlan";
+import { buildSlots, configProblem, planStandsDown, isKidsProduct, monthWeeks, normalizeConfig, summarizeSlots, weekLabel, type PlanConfig } from "./monthPlan";
 
 const NOW = new Date("2026-11-20T00:00:00Z");
 const base: PlanConfig = {
@@ -169,5 +169,16 @@ describe("2-part video series", () => {
     expect(v).toHaveLength(1);
     expect(v[0].videoAssetId).toBeNull();
     expect(v[0].part).toBeUndefined();
+  });
+});
+
+describe("planStandsDown", () => {
+  const plans = [{ brand_id: "b1", month: "2026-12", status: "built" }, { brand_id: "b2", month: "2026-12", status: "planning" }, { brand_id: "b3", month: "2027-01", status: "approved" }];
+  const now = new Date("2026-12-10T12:00:00Z");
+  it("stands down for a built or approved plan this month", () => expect(planStandsDown(plans, "b1", now)).toBe(true));
+  it("not for a plan still being set up, another month, or another brand", () => {
+    expect(planStandsDown(plans, "b2", now)).toBe(false);
+    expect(planStandsDown(plans, "b3", now)).toBe(false);
+    expect(planStandsDown(plans, "other", now)).toBe(false);
   });
 });

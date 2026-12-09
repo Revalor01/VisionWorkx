@@ -45,7 +45,7 @@ export default function HelpTab() {
         </Step>
         <Step n={2}>
           For a longer story, make a <strong className="text-[#1A3A5C]">2-part series</strong> in Studio (two 15-second videos, about $10). Approve
-          them together on the Video tab; the plan posts Part 1 and then Part 2 the next day. Videos come only from ones you approved: on the <strong className="text-[#1A3A5C]">Video</strong> tab press{" "}
+          them together on the Video tab; the plan posts Part 1 and then Part 2 the next day. When the preview looks right, write the drafts, drag any post to another day, then press <strong className="text-[#1A3A5C]">Approve all</strong> to release the month (risky or incomplete posts stay as drafts with the reason). <strong className="text-[#1A3A5C]">Pull back</strong> undoes it for anything not yet posted. Videos come only from ones you approved: on the <strong className="text-[#1A3A5C]">Video</strong> tab press{" "}
           <strong className="text-[#1A3A5C]">Approve this video</strong>, then tick them on the Plan tab.
         </Step>
         <Step n={3}>

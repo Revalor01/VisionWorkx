@@ -14,6 +14,7 @@ import { BRAND_PRODUCTS, PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge
 import type { SocialBrand, SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import { brandCoverage, loadCampaignCoverage, renaissanceSlug } from "@/lib/social/campaignCoverage";
 import { loadFreeOffers } from "@/lib/social/freeOffers";
+import { planStandsDown } from "@/lib/social/monthPlan";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -49,7 +50,15 @@ export async function GET(req: NextRequest) {
   /** The offers for the products a post may cover (Social's product keys). */
   const offersFor = (products: string[]) => products.map((p) => freeOffers[renaissanceSlug(p)]).filter((o): o is { name: string; offer: string } => !!o);
 
+  // A brand with a monthly plan written for this month (Social > Plan) is covered by it: the daily run skips it
+  // so the plan's posts and the autopilot's never double up.
+  const { data: monthPlans } = await service.from("social_month_plans").select("brand_id, month, status").in("status", ["built", "approved"]);
+
   for (const brand of brands ?? []) {
+    if (planStandsDown(monthPlans ?? [], brand.id, new Date())) {
+      results.push({ brandId: brand.id, brandName: brand.name, generated: 0, auto: 0, review: 0, rejected: 0, skipped: `A monthly plan covers ${brand.name} this month.` });
+      continue;
+    }
     const platforms = await connectedPlatforms(service, brand);
     if (platforms.length === 0) continue;
 

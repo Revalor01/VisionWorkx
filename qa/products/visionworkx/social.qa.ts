@@ -76,3 +76,15 @@ qa({ id: "visionworkx/social/studio-series-requires-admin", area: "Social", titl
   });
   expect(res.status()).toBe(401);
 });
+
+qa({ id: "visionworkx/social/month-plan-approve-requires-admin", area: "Social", title: "Approving or pulling back a monthly plan needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  expect((await request.post(`/api/social/plan/${id}/approve`)).status()).toBe(401);
+  expect((await request.post(`/api/social/plan/${id}/pull-back`)).status()).toBe(401);
+});
+
+qa({ id: "visionworkx/social/reschedule-requires-admin", area: "Social", title: "Moving a post to another day needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  const res = await request.post(`/api/social/content/${id}/reschedule`, { data: { scheduledAt: new Date(Date.now() + 864e5).toISOString() } });
+  expect(res.status()).toBe(401);
+});

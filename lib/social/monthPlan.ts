@@ -341,3 +341,13 @@ export function summarizeSlots(slots: PlanSlot[]): SlotSummary {
   }
   return out;
 }
+
+/**
+ * Should the daily autopilot (cron social-generate) skip a brand because a monthly plan covers it?
+ * Yes while that brand has a plan for the current month that has been written (built) or approved.
+ * A plan still being set up, or archived, doesn't count. Pure.
+ */
+export function planStandsDown(plans: { brand_id: string; month: string; status: string }[], brandId: string, now: Date): boolean {
+  const month = now.toISOString().slice(0, 7);
+  return plans.some((p) => p.brand_id === brandId && p.month === month && (p.status === "built" || p.status === "approved"));
+}
