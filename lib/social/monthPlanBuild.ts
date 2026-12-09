@@ -2,6 +2,7 @@ import type { createServiceClient } from "@/lib/supabase";
 import type { SocialBrand, SocialMonthPlan, SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import { generateContentCalendar, type GeneratedPost } from "@/lib/social/contentGenerator";
 import { connectedPlatforms } from "@/lib/social/connectedPlatforms";
+import { isKidsBrand } from "@/lib/social/brandMediaPolicy";
 import { renaissanceSlug } from "@/lib/social/campaignCoverage";
 import { loadCampaignPosts, loadCampaignWindows, type CampaignPost, type CampaignWindow } from "@/lib/social/campaignPosts";
 import { loadFreeOffers } from "@/lib/social/freeOffers";
@@ -60,14 +61,17 @@ export async function loadPlannerContext(service: Service): Promise<PlannerConte
 
   const connected = await connectedPlatforms(service, brand);
 
+  // Approved videos from every brand except Revalor Kids (and no Kids product from any brand): the owner's rule.
+  // Publishing reads a video by its id, so a video made under another brand posts fine through Revalor LLC.
+  const { data: allBrands } = await service.from("social_brands").select("id, name");
+  const kidsBrandIds = new Set((allBrands ?? []).filter((b) => isKidsBrand(b.name)).map((b) => b.id));
   const { data: assets } = await service
     .from("social_video_assets")
-    .select("id, studio_product, notes, raw_path, created_at, status, approved_at, series_id, series_part")
-    .eq("brand_id", brand.id)
+    .select("id, brand_id, studio_product, notes, raw_path, created_at, status, approved_at, series_id, series_part")
     .not("approved_at", "is", null)
     .in("status", ["ready", "posted"])
     .order("created_at", { ascending: false });
-  const approved = (assets ?? []).filter((a) => !isKidsProduct(a.studio_product));
+  const approved = (assets ?? []).filter((a) => !kidsBrandIds.has(a.brand_id) && !isKidsProduct(a.studio_product));
   // A series is offered as one pick (its Part 1) and only when both parts are approved and finished;
   // a lone part, or Part 2 on its own, is never offered.
   const part2ById = approvedSeries(approved);
@@ -99,9 +103,8 @@ export async function loadPlannerContext(service: Service): Promise<PlannerConte
 
   // "I approved 7 and see 4": every approved video of any brand, with the reason it isn't offered.
   const { data: allApproved } = await service.from("social_video_assets").select("id, brand_id, status, studio_product, series_id, raw_path").not("approved_at", "is", null);
-  const { data: allBrands } = await service.from("social_brands").select("id, name");
   const hiddenVideos = hiddenApproved(allApproved ?? [], {
-    plannerBrandId: brand.id,
+    kidsBrandIds,
     brandNames: Object.fromEntries((allBrands ?? []).map((b) => [b.id, b.name])),
     shownIds: new Set(shown.map((a) => a.id)),
     part2Ids,
