@@ -138,3 +138,36 @@ describe("buildSlots around campaign work", () => {
     expect(slots.some((s) => s.kind === "post" && s.product === "visionworkx" && s.week === 0)).toBe(true);
   });
 });
+
+describe("2-part video series", () => {
+  const cfg = { ...base, videosPerWeek: 1, videoAssetIds: ["p1"] };
+  const parts = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video" && x.videoAssetId);
+  it("puts Part 2 on the day after Part 1, same platform and product", () => {
+    const slots = buildSlots({ ...cfg, reuseVideos: false }, "2026-12", { p1: "sanctum", p2: "sanctum" }, NOW, undefined, { p1: "p2" });
+    const [a, b] = parts(slots);
+    expect(a.part).toBe(1);
+    expect(b.part).toBe(2);
+    expect(a.videoAssetId).toBe("p1");
+    expect(b.videoAssetId).toBe("p2");
+    expect(new Date(b.at).getTime() - new Date(a.at).getTime()).toBeLessThan(2 * 86_400_000);
+    expect(b.at.slice(0, 10) > a.at.slice(0, 10)).toBe(true);
+    expect(b.platform).toBe(a.platform);
+    expect(b.product).toBe("sanctum");
+  });
+  it("counts a series as one video slot but two posts", () => {
+    const slots = buildSlots(cfg, "2026-12", {}, NOW, undefined, { p1: "p2" });
+    const sum = summarizeSlots(slots);
+    expect(sum.videos).toBe(5); // 5 weekly video slots, Part 2 doesn't add another
+    expect(sum.videosFilled).toBe(1);
+    expect(Object.values(sum.byPlatform).reduce((n, v) => n + v, 0)).toBe(sum.posts + 2);
+  });
+  it("leaves the slot empty when Part 2 would fall after the month ends", () => {
+    // Only the last 3 days of December remain, so the single video slot can't have a next day if it lands on the 31st.
+    const late = new Date("2026-12-30T20:30:00Z");
+    const slots = buildSlots({ ...cfg, videosPerWeek: 1, platforms: ["facebook"] }, "2026-12", {}, late, undefined, { p1: "p2" });
+    const v = slots.filter((x) => x.kind === "video");
+    expect(v).toHaveLength(1);
+    expect(v[0].videoAssetId).toBeNull();
+    expect(v[0].part).toBeUndefined();
+  });
+});

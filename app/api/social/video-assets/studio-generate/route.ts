@@ -4,6 +4,10 @@ import { isAdmin } from "@/lib/social/authGuard";
 import { generateStudioVideo } from "@/lib/social/videoGenerator";
 import { appendBrandOutro } from "@/lib/social/videoOutro";
 import type { SocialVideoProduct } from "@/lib/database.types";
+import { PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge";
+import { SERIES_PART_SECONDS, SERIES_USD, partLabel, splitSeriesPrompts } from "@/lib/social/videoSeries";
+import { MONTHLY_BUDGET_USD, withinBudget } from "@/lib/social/mediaCost";
+import { getMediaGenerationSpend } from "@/lib/social/gatewaySpend";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -44,7 +48,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const brandId: string | undefined = body?.brandId;
   const prompt: string | undefined = body?.prompt?.trim();
-  const durationSeconds: number | undefined = body?.durationSeconds;
+  const series: boolean = body?.series === true;
+  // A series is always two 15-second parts, whatever length was sent.
+  const durationSeconds: number | undefined = series ? SERIES_PART_SECONDS : body?.durationSeconds;
   const outroApp: string = body?.outroApp || "none";
   const product: string | undefined = body?.product;
 
@@ -70,6 +76,81 @@ export async function POST(req: NextRequest) {
   const { data: brand } = await service.from("social_brands").select("id").eq("id", brandId).maybeSingle();
   if (!brand) return NextResponse.json({ error: "Brand not found" }, { status: 404 });
 
+  const finish = (assetId: string, path: string, videoPrompt: string, seconds: number, outro: string) =>
+    after(async () => {
+      try {
+        const video = await generateStudioVideo({ prompt: videoPrompt, durationSeconds: seconds });
+
+        const bytes = outro === "none" ? Buffer.from(video.bytes) : await appendBrandOutro(Buffer.from(video.bytes), outro);
+
+        const { error: uploadError } = await service.storage
+          .from(BUCKET)
+          .upload(path, bytes, { contentType: video.mediaType || "video/mp4", upsert: true });
+        if (uploadError) throw new Error(uploadError.message);
+
+        await service
+          .from("social_video_assets")
+          .update({ status: "ready", final_path: path, updated_at: new Date().toISOString() })
+          .eq("id", assetId);
+      } catch (err) {
+        await service
+          .from("social_video_assets")
+          .update({ status: "failed", notes: `Generation failed: ${(err as Error).message}`, updated_at: new Date().toISOString() })
+          .eq("id", assetId);
+      }
+    });
+
+  if (series) {
+    // Two 15-second parts, ~$10 together. Check the monthly media cap before starting either one;
+    // if spend can't be read, stop rather than spend blind (same rule as batch generation).
+    let monthToDate: number | null = null;
+    try {
+      monthToDate = (await getMediaGenerationSpend(30)).totalCost;
+    } catch (err) {
+      console.error("[studio-generate series] spend lookup failed:", err);
+    }
+    if (monthToDate === null) return NextResponse.json({ error: "Couldn't read this month's video spend, so the series wasn't started. Try again in a minute." }, { status: 503 });
+    if (!withinBudget(monthToDate, SERIES_USD)) {
+      return NextResponse.json({ error: `A 2-part series costs about $${SERIES_USD.toFixed(2)} and would go over the $${MONTHLY_BUDGET_USD.toFixed(0)} monthly video cap (already spent $${monthToDate.toFixed(2)}).` }, { status: 402 });
+    }
+
+    let prompts: { part1: string; part2: string };
+    try {
+      prompts = await splitSeriesPrompts({ idea: prompt, productName: PRODUCT_KNOWLEDGE[validatedProduct]?.name ?? "Revalor" });
+    } catch (err) {
+      return NextResponse.json({ error: (err as Error).message }, { status: 400 });
+    }
+
+    const seriesId = crypto.randomUUID();
+    const rows = ([1, 2] as const).map((part) => {
+      const id = crypto.randomUUID();
+      return { part, id, path: `${brandId}/studio/${id}.mp4`, prompt: part === 1 ? prompts.part1 : prompts.part2 };
+    });
+    const { data: inserted, error: seriesError } = await service
+      .from("social_video_assets")
+      .insert(
+        rows.map((r) => ({
+          id: r.id,
+          brand_id: brandId,
+          raw_path: r.path,
+          status: "generating" as const,
+          notes: `Media Studio (Kling v3.0) — ${SERIES_PART_SECONDS}s · ${partLabel(r.part)}`,
+          origin: "studio" as const,
+          studio_prompt: r.prompt,
+          studio_duration_seconds: SERIES_PART_SECONDS,
+          studio_outro_app: r.part === 2 ? outroApp : "none", // the end card goes on Part 2 only
+          studio_product: validatedProduct,
+          series_id: seriesId,
+          series_part: r.part,
+        })),
+      )
+      .select("*");
+    if (seriesError || !inserted) return NextResponse.json({ error: seriesError?.message ?? "Couldn't start the series." }, { status: 500 });
+
+    for (const r of rows) finish(r.id, r.path, r.prompt, SERIES_PART_SECONDS, r.part === 2 ? outroApp : "none");
+    return NextResponse.json({ ok: true, assets: inserted.sort((a, b) => (a.series_part ?? 0) - (b.series_part ?? 0)) }, { status: 202 });
+  }
+
   const assetId = crypto.randomUUID();
   const path = `${brandId}/studio/${assetId}.mp4`;
 
@@ -91,33 +172,7 @@ export async function POST(req: NextRequest) {
     .single();
   if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
 
-  after(async () => {
-    try {
-      const video = await generateStudioVideo({ prompt, durationSeconds });
-
-      const bytes =
-        outroApp === "none" ? Buffer.from(video.bytes) : await appendBrandOutro(Buffer.from(video.bytes), outroApp);
-
-      const { error: uploadError } = await service.storage
-        .from(BUCKET)
-        .upload(path, bytes, { contentType: video.mediaType || "video/mp4", upsert: true });
-      if (uploadError) throw new Error(uploadError.message);
-
-      await service
-        .from("social_video_assets")
-        .update({ status: "ready", final_path: path, updated_at: new Date().toISOString() })
-        .eq("id", assetId);
-    } catch (err) {
-      await service
-        .from("social_video_assets")
-        .update({
-          status: "failed",
-          notes: `Generation failed: ${(err as Error).message}`,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", assetId);
-    }
-  });
+  finish(assetId, path, prompt, durationSeconds, outroApp);
 
   return NextResponse.json({ ok: true, asset }, { status: 202 });
 }

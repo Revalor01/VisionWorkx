@@ -104,6 +104,7 @@ export default function StudioTab({
   const [product, setProduct] = useState<SocialVideoProduct>("visionworkx");
   const [prompt, setPrompt] = useState("");
   const [duration, setDuration] = useState(10);
+  const [series, setSeries] = useState(false);
   const [outroApp, setOutroApp] = useState<string>(PRODUCT_TO_OUTRO_APP.visionworkx ?? "none");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState("");
@@ -184,12 +185,13 @@ export default function StudioTab({
       const res = await fetch("/api/social/video-assets/studio-generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId, product, prompt: prompt.trim(), durationSeconds: duration, outroApp }),
+        body: JSON.stringify({ brandId, product, prompt: prompt.trim(), durationSeconds: series ? 15 : duration, outroApp, series }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setVideoAssets((prev) => [body.asset, ...prev]);
-      await pollVideoAsset(body.asset.id);
+      const made: SocialVideoAsset[] = body.assets ?? [body.asset];
+      setVideoAssets((prev) => [...made, ...prev]);
+      await Promise.all(made.map((a) => pollVideoAsset(a.id)));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -376,11 +378,22 @@ export default function StudioTab({
               type="number"
               min={MIN_DURATION}
               max={MAX_DURATION}
-              value={duration}
+              value={series ? 15 : duration}
+              disabled={series}
               onChange={(e) => setDuration(Number(e.target.value))}
               className="w-24 border border-slate-300 rounded-lg px-3 py-2 text-sm"
             />
             <p className="text-[11px] text-slate-400 mt-1">{MIN_DURATION}-{MAX_DURATION}s (Kling v3.0)</p>
+          </div>
+
+          <div className="max-w-xs">
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={series} onChange={(e) => setSeries(e.target.checked)} />
+              <span>
+                Make it a <strong>2-part series</strong> (Part 1 + Part 2, 15s each)
+                <span className="block text-[11px] text-slate-400">About $10 for both. Your idea is split into two linked scenes; the end card goes on Part 2. Approve them together on the Video tab.</span>
+              </span>
+            </label>
           </div>
 
           <div>
@@ -498,7 +511,7 @@ export default function StudioTab({
               {asset.studio_prompt || importedFilename(asset) || "Imported from another platform"}
             </p>
             <p className="text-[11px] text-slate-400 mb-2">
-              {asset.studio_duration_seconds ? `${asset.studio_duration_seconds}s` : "Imported"}
+              {asset.studio_duration_seconds ? `${asset.studio_duration_seconds}s` : "Imported"}{asset.series_part ? ` · Part ${asset.series_part} of 2` : ""}
               {asset.studio_outro_app && asset.studio_outro_app !== "none" ? ` · ${asset.studio_outro_app} outro` : ""}
               {" · "}
               {new Date(asset.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}

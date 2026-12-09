@@ -61,6 +61,8 @@ export interface PlanSlot {
   kind: "post" | "video";
   /** For a video slot: the approved video placed here, or null when none was available. */
   videoAssetId: string | null;
+  /** Set when the video is one part of a 2-part series (Part 2 goes out the day after Part 1). */
+  part?: 1 | 2;
 }
 
 export interface MonthWeek {
@@ -203,12 +205,16 @@ export function buildSlots(
   videoProductById: Record<string, SocialVideoProduct | null>,
   now: Date = new Date(),
   campaign?: CampaignContext,
+  /** 2-part series among the picked videos: Part 1's id → Part 2's id. Both parts take consecutive days. */
+  part2ById: Record<string, string> = {},
 ): PlanSlot[] {
   const products = config.products.filter((p) => isPlannerProduct(p));
   const textPlatforms = config.platforms.filter((p) => TEXT_PLATFORMS.includes(p));
   const videoPlatforms = config.platforms.filter((p) => VIDEO_PLATFORMS.includes(p));
   const slots: PlanSlot[] = [];
 
+  const parsedMonth = parseMonth(month);
+  const monthEndMs = parsedMonth ? Date.UTC(parsedMonth.year, parsedMonth.monthIndex + 1, 1) : 0;
   const windows = config.includeCampaignProducts ? [] : campaign?.windows ?? [];
   const campaignPosts = campaign?.posts ?? [];
   // Days where a campaign already posts on a platform: the plan keeps off those.
@@ -271,15 +277,28 @@ export function buildSlots(
         if (config.reuseVideos) videoAssetId = picked[videoPointer % picked.length];
         else if (videoPointer < picked.length) videoAssetId = picked[videoPointer];
       }
-      videoPointer++;
-      slots.push({
-        week: week.index,
-        at: dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]),
-        platform: videoPlatforms[videoCounter % videoPlatforms.length],
-        product: (videoAssetId && videoProductById[videoAssetId]) || "revalor",
-        kind: "video",
-        videoAssetId,
-      });
+      const eveningAt = dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]);
+      const platform = videoPlatforms[videoCounter % videoPlatforms.length];
+
+      // A series needs the next day for Part 2. At the end of the month there isn't one, so the slot stays empty.
+      const part2Id = videoAssetId ? part2ById[videoAssetId] : undefined;
+      const part2Day = new Date(days[dayIdx].getTime() + DAY_MS);
+      if (part2Id && part2Day.getTime() >= monthEndMs) videoAssetId = null;
+      else if (picked.length > 0) videoPointer++;
+
+      const product = (videoAssetId && videoProductById[videoAssetId]) || "revalor";
+      slots.push({ week: week.index, at: eveningAt, platform, product, kind: "video", videoAssetId, ...(videoAssetId && part2Id ? { part: 1 as const } : {}) });
+      if (videoAssetId && part2Id) {
+        slots.push({
+          week: Math.floor((part2Day.getUTCDate() - 1) / 7),
+          at: dayAt(part2Day, HOURS_UTC[1]),
+          platform,
+          product,
+          kind: "video",
+          videoAssetId: part2Id,
+          part: 2,
+        });
+      }
       videoCounter++;
     }
   }
@@ -300,6 +319,12 @@ export function summarizeSlots(slots: PlanSlot[]): SlotSummary {
   const out: SlotSummary = { posts: 0, videos: 0, videosFilled: 0, byProduct: {}, byPlatform: {}, byWeek: {} };
   for (const s of slots) {
     const week = (out.byWeek[s.week] ??= { posts: 0, videos: 0 });
+    if (s.part === 2) {
+      // Part 2 of a series is the same video slot as Part 1: it adds a post, not another slot.
+      out.byProduct[s.product] = (out.byProduct[s.product] ?? 0) + 1;
+      out.byPlatform[s.platform] = (out.byPlatform[s.platform] ?? 0) + 1;
+      continue;
+    }
     if (s.kind === "post") {
       out.posts++;
       week.posts++;

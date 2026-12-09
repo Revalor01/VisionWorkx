@@ -7,6 +7,7 @@ import { loadCampaignPosts, loadCampaignWindows, type CampaignPost, type Campaig
 import { loadFreeOffers } from "@/lib/social/freeOffers";
 import { evaluateApproval } from "@/lib/social/riskEvaluator";
 import { productOfLink, productPageUrl } from "@/lib/social/weeklyAutopilot";
+import { approvedSeries, labelSeriesPost } from "@/lib/social/videoSeries";
 import { PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge";
 import {
   PLANNER_BRAND_NAME,
@@ -29,6 +30,8 @@ export interface EligibleVideo {
   notes: string | null;
   rawName: string;
   createdAt: string;
+  /** Part 1 of an approved 2-part series: one pick that fills two days. */
+  series: boolean;
 }
 
 export interface PlannerContext {
@@ -36,6 +39,8 @@ export interface PlannerContext {
   connected: SocialPlatform[];
   /** Approved, finished, non-kids videos of the planner brand. */
   videos: EligibleVideo[];
+  /** Part 1's id → Part 2's id, for the approved series among `videos`. */
+  part2ById: Record<string, string>;
   /** Live or upcoming Renaissance campaigns with Social included, per planner product. */
   windows: CampaignWindow[];
 }
@@ -49,19 +54,25 @@ export async function loadPlannerContext(service: Service): Promise<PlannerConte
 
   const { data: assets } = await service
     .from("social_video_assets")
-    .select("id, studio_product, notes, raw_path, created_at, status, approved_at")
+    .select("id, studio_product, notes, raw_path, created_at, status, approved_at, series_id, series_part")
     .eq("brand_id", brand.id)
     .not("approved_at", "is", null)
     .in("status", ["ready", "posted"])
     .order("created_at", { ascending: false });
-  const videos: EligibleVideo[] = (assets ?? [])
-    .filter((a) => !isKidsProduct(a.studio_product))
-    .map((a) => ({ id: a.id, product: a.studio_product, notes: a.notes, rawName: a.raw_path.split("/").pop() ?? a.raw_path, createdAt: a.created_at }));
+  const approved = (assets ?? []).filter((a) => !isKidsProduct(a.studio_product));
+  // A series is offered as one pick (its Part 1) and only when both parts are approved and finished;
+  // a lone part, or Part 2 on its own, is never offered.
+  const part2ById = approvedSeries(approved);
+  const part2Ids = new Set(Object.values(part2ById));
+  const videos: EligibleVideo[] = approved
+    .filter((a) => !a.series_id || a.id in part2ById)
+    .filter((a) => !part2Ids.has(a.id))
+    .map((a) => ({ id: a.id, product: a.studio_product, notes: a.notes, rawName: a.raw_path.split("/").pop() ?? a.raw_path, createdAt: a.created_at, series: a.id in part2ById }));
 
   // If campaigns can't be read this throws, so the plan never runs blind and doubles up on a campaign.
   const windows = await loadCampaignWindows(service);
 
-  return { brand, connected, videos, windows };
+  return { brand, connected, videos, part2ById, windows };
 }
 
 export function normalizeForContext(raw: unknown, ctx: PlannerContext) {
@@ -153,7 +164,7 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
   if (!block) return { ...result, skipped: "That week isn't in this month." };
 
   const { context: campaign } = await loadCampaignContext(service, ctx, plan.month);
-  const slots = buildSlots(config, plan.month, videoProducts(ctx), now, campaign).filter((s) => s.week === week);
+  const slots = buildSlots(config, plan.month, videoProducts(ctx), now, campaign, ctx.part2ById).filter((s) => s.week === week);
   if (slots.length === 0) return { ...result, skipped: "No days left in this week." };
 
   const from = block.start.toISOString();
@@ -238,11 +249,12 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
         result.rejected++;
         continue;
       }
+      const text = slot.part ? labelSeriesPost(post, slot.part) : { hook: post.hook, caption: post.caption };
       rows.push({
         brand_id: ctx.brand.id,
         platform: slot.platform,
-        hook: post.hook,
-        caption: post.caption,
+        hook: text.hook,
+        caption: text.caption,
         hashtags: post.hashtags,
         risk_level: post.riskLevel,
         generated_by: "autonomous",
