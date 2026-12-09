@@ -119,7 +119,12 @@ export default function SocialDashboard({
           ))}
         </div>
 
-        {tab === "plan" && <PlanTab planner={planner} plannerError={plannerError} />}
+        {/* Kept mounted (just hidden) so going to the Video tab to approve a video and back doesn't reset the plan's settings. */}
+        {isAdmin && (
+          <div className={tab === "plan" ? "" : "hidden"}>
+            <PlanTab planner={planner} plannerError={plannerError} />
+          </div>
+        )}
         {tab === "brands" && <BrandsTab brands={brands} setBrands={setBrands} />}
         {tab === "content" && (
           <ContentTab
