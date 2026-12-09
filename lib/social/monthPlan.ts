@@ -1,6 +1,7 @@
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import type { CampaignWindow } from "@/lib/social/campaignPosts";
 import { productBlocked } from "@/lib/social/campaignPosts";
+import { canAutoUse } from "@/lib/social/videoUsage";
 
 // Monthly content planner (Social > Plan). Pure: turns the owner's choices into a
 // list of dated slots. The build endpoint (lib/social/monthPlanBuild) fills the
@@ -41,6 +42,8 @@ export interface PlanConfig {
   videoAssetIds: string[];
   /** When there are fewer picked videos than video slots, reuse them instead of leaving slots empty. */
   reuseVideos: boolean;
+  /** When the picked videos run out, fill empty video slots with other approved videos (newest first; ones used in the last 30 days rest). */
+  fillWithOthers: boolean;
   /** Also write about a product while a Renaissance campaign is promoting it (off: the campaign has it covered). */
   includeCampaignProducts: boolean;
 }
@@ -158,6 +161,7 @@ export function normalizeConfig(
       videoAssetIds,
       reuseVideos: r.reuseVideos === true,
       includeCampaignProducts: r.includeCampaignProducts === true,
+      fillWithOthers: r.fillWithOthers !== false,
     },
     droppedProducts,
   };
@@ -207,6 +211,8 @@ export function buildSlots(
   campaign?: CampaignContext,
   /** 2-part series among the picked videos: Part 1's id → Part 2's id. Both parts take consecutive days. */
   part2ById: Record<string, string> = {},
+  /** Videos to fall back on when the picked ones run out, in order (see videoUsage.fallbackVideos). */
+  fallback: { id: string; lastUsedAt: string | null }[] = [],
 ): PlanSlot[] {
   const products = config.products.filter((p) => isPlannerProduct(p));
   const textPlatforms = config.platforms.filter((p) => TEXT_PLATFORMS.includes(p));
@@ -223,6 +229,7 @@ export function buildSlots(
   let postCounter = 0;
   let videoCounter = 0;
   let videoPointer = 0;
+  const usedFallback = new Set<string>();
 
   for (const week of monthWeeks(month)) {
     const days = futureDays(week, now);
@@ -272,18 +279,28 @@ export function buildSlots(
     for (let k = 0; k < videoCount; k++) {
       const dayIdx = Math.min(days.length - 1, Math.floor(((k + 0.5) * days.length) / videoCount));
       const picked = config.videoAssetIds;
+      const eveningAt = dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]);
+      const platform = videoPlatforms[videoCounter % videoPlatforms.length];
       let videoAssetId: string | null = null;
+      let fromFallback = false;
       if (picked.length > 0) {
         if (config.reuseVideos) videoAssetId = picked[videoPointer % picked.length];
         else if (videoPointer < picked.length) videoAssetId = picked[videoPointer];
       }
-      const eveningAt = dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]);
-      const platform = videoPlatforms[videoCounter % videoPlatforms.length];
+      // Picked videos ran out: use another approved video if it's fresh or last used over 30 days before this slot.
+      if (!videoAssetId && config.fillWithOthers) {
+        const next = fallback.find((f) => !usedFallback.has(f.id) && canAutoUse(f.lastUsedAt, new Date(eveningAt)));
+        if (next) {
+          videoAssetId = next.id;
+          fromFallback = true;
+        }
+      }
 
       // A series needs the next day for Part 2. At the end of the month there isn't one, so the slot stays empty.
       const part2Id = videoAssetId ? part2ById[videoAssetId] : undefined;
       const part2Day = new Date(days[dayIdx].getTime() + DAY_MS);
       if (part2Id && part2Day.getTime() >= monthEndMs) videoAssetId = null;
+      else if (fromFallback && videoAssetId) usedFallback.add(videoAssetId);
       else if (picked.length > 0) videoPointer++;
 
       const product = (videoAssetId && videoProductById[videoAssetId]) || "revalor";

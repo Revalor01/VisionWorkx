@@ -8,12 +8,14 @@ import { loadFreeOffers } from "@/lib/social/freeOffers";
 import { evaluateApproval } from "@/lib/social/riskEvaluator";
 import { productOfLink, productPageUrl } from "@/lib/social/weeklyAutopilot";
 import { approvedSeries, labelSeriesPost } from "@/lib/social/videoSeries";
+import { fallbackVideos, hiddenApproved, orderVideos, usageByVideo } from "@/lib/social/videoUsage";
 import { PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge";
 import {
   PLANNER_BRAND_NAME,
   buildSlots,
   isKidsProduct,
   isPlannerProduct,
+  KIDS_PRODUCTS,
   monthWeeks,
   normalizeConfig,
   PLANNER_PRODUCTS,
@@ -32,6 +34,10 @@ export interface EligibleVideo {
   createdAt: string;
   /** Part 1 of an approved 2-part series: one pick that fills two days. */
   series: boolean;
+  /** Latest time it goes/went out in a scheduled, approved or posted post; null = never used. */
+  lastUsedAt: string | null;
+  /** How many such posts use it. */
+  uses: number;
 }
 
 export interface PlannerContext {
@@ -41,6 +47,8 @@ export interface PlannerContext {
   videos: EligibleVideo[];
   /** Part 1's id → Part 2's id, for the approved series among `videos`. */
   part2ById: Record<string, string>;
+  /** Approved videos the picker can't offer, and why (other brand, Kids, not Ready, incomplete series). */
+  hiddenVideos: { name: string; reason: string }[];
   /** Live or upcoming Renaissance campaigns with Social included, per planner product. */
   windows: CampaignWindow[];
 }
@@ -64,15 +72,46 @@ export async function loadPlannerContext(service: Service): Promise<PlannerConte
   // a lone part, or Part 2 on its own, is never offered.
   const part2ById = approvedSeries(approved);
   const part2Ids = new Set(Object.values(part2ById));
-  const videos: EligibleVideo[] = approved
-    .filter((a) => !a.series_id || a.id in part2ById)
-    .filter((a) => !part2Ids.has(a.id))
-    .map((a) => ({ id: a.id, product: a.studio_product, notes: a.notes, rawName: a.raw_path.split("/").pop() ?? a.raw_path, createdAt: a.created_at, series: a.id in part2ById }));
+  const shown = approved.filter((a) => !a.series_id || a.id in part2ById).filter((a) => !part2Ids.has(a.id));
+
+  // How each video has been used: posts that are scheduled, approved or posted carry it. A video rests for
+  // 30 days after its latest use before the plan fills a slot with it on its own (lib/social/videoUsage).
+  const shownIds = shown.flatMap((a) => (a.id in part2ById ? [a.id, part2ById[a.id]] : [a.id]));
+  const { data: usedIn } = shownIds.length
+    ? await service.from("social_content").select("video_asset_id, scheduled_at, posted_at").in("video_asset_id", shownIds).in("status", ["scheduled", "approved", "posted"])
+    : { data: [] as { video_asset_id: string | null; scheduled_at: string | null; posted_at: string | null }[] };
+  const usage = usageByVideo(
+    (usedIn ?? []).flatMap((u) => (u.video_asset_id && (u.posted_at ?? u.scheduled_at) ? [{ videoId: u.video_asset_id, at: (u.posted_at ?? u.scheduled_at) as string }] : [])),
+    part2ById,
+  );
+  const videos: EligibleVideo[] = orderVideos(
+    shown.map((a) => ({
+      id: a.id,
+      product: a.studio_product,
+      notes: a.notes,
+      rawName: a.raw_path.split("/").pop() ?? a.raw_path,
+      createdAt: a.created_at,
+      series: a.id in part2ById,
+      lastUsedAt: usage[a.id]?.lastUsedAt ?? null,
+      uses: usage[a.id]?.uses ?? 0,
+    })),
+  );
+
+  // "I approved 7 and see 4": every approved video of any brand, with the reason it isn't offered.
+  const { data: allApproved } = await service.from("social_video_assets").select("id, brand_id, status, studio_product, series_id, raw_path").not("approved_at", "is", null);
+  const { data: allBrands } = await service.from("social_brands").select("id, name");
+  const hiddenVideos = hiddenApproved(allApproved ?? [], {
+    plannerBrandId: brand.id,
+    brandNames: Object.fromEntries((allBrands ?? []).map((b) => [b.id, b.name])),
+    shownIds: new Set(shown.map((a) => a.id)),
+    part2Ids,
+    kids: KIDS_PRODUCTS,
+  });
 
   // If campaigns can't be read this throws, so the plan never runs blind and doubles up on a campaign.
   const windows = await loadCampaignWindows(service);
 
-  return { brand, connected, videos, part2ById, windows };
+  return { brand, connected, videos, part2ById, hiddenVideos, windows };
 }
 
 export function normalizeForContext(raw: unknown, ctx: PlannerContext) {
@@ -164,7 +203,7 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
   if (!block) return { ...result, skipped: "That week isn't in this month." };
 
   const { context: campaign } = await loadCampaignContext(service, ctx, plan.month);
-  const slots = buildSlots(config, plan.month, videoProducts(ctx), now, campaign, ctx.part2ById).filter((s) => s.week === week);
+  const slots = buildSlots(config, plan.month, videoProducts(ctx), now, campaign, ctx.part2ById, fallbackVideos(ctx.videos, config.videoAssetIds)).filter((s) => s.week === week);
   if (slots.length === 0) return { ...result, skipped: "No days left in this week." };
 
   const from = block.start.toISOString();

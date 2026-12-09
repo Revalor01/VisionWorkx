@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import type { CampaignPost, CampaignWindow } from "@/lib/social/campaignPosts";
 import type { DraftPost } from "@/lib/social/monthPlanBuild";
+import { fallbackVideos, restsUntil } from "@/lib/social/videoUsage";
 import MonthGrid, { type GridItem } from "./MonthGrid";
 import {
   MAX_POSTS_PER_WEEK,
@@ -22,7 +23,9 @@ import {
 export interface PlannerInfo {
   brandName: string;
   connected: SocialPlatform[];
-  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string; series: boolean }[];
+  videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string; series: boolean; lastUsedAt: string | null; uses: number }[];
+  /** Approved videos that can't be offered, with the reason. */
+  hiddenVideos: { name: string; reason: string }[];
   /** Part 1's id → Part 2's id for the approved 2-part series. */
   part2ById: Record<string, string>;
   /** Live or upcoming campaigns with Social included. */
@@ -71,7 +74,9 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const [postsPerWeek, setPostsPerWeek] = useState(saved?.config.postsPerWeek ?? 5);
   const [videosPerWeek, setVideosPerWeek] = useState(saved?.config.videosPerWeek ?? 1);
   const [themes, setThemes] = useState<Record<string, string>>(saved?.config.weekThemes ?? {});
-  const [videoIds, setVideoIds] = useState<string[]>(saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.map((v) => v.id));
+  // New plans start with the fresh videos ticked (never used in a post); ones already used are there to tick by hand.
+  const [videoIds, setVideoIds] = useState<string[]>(saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.filter((v) => !v.lastUsedAt).map((v) => v.id));
+  const [fillOthers, setFillOthers] = useState(saved?.config.fillWithOthers ?? true);
   const [reuse, setReuse] = useState(saved?.config.reuseVideos ?? false);
 
   const [busy, setBusy] = useState(false);
@@ -84,12 +89,12 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const [released, setReleased] = useState<{ scheduled: number; waitingForImage: number; held: { id: string; reason: string }[] } | null>(null);
   const [pulledBack, setPulledBack] = useState<number | null>(null);
 
-  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign };
+  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign, fillWithOthers: fillOthers };
   const videoProducts = useMemo(() => Object.fromEntries(planner.videos.map((v) => [v.id, v.product])), [planner.videos]);
   const weeks = monthWeeks(month);
   const monthCampaignPosts = planner.campaignPosts.filter((p) => p.at.startsWith(month));
   const monthDrafts = drafts.filter((d) => d.at.startsWith(month) && (!planId || d.planId === planId));
-  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) }, planner.part2ById);
+  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) }, planner.part2ById, fallbackVideos(planner.videos, videoIds));
   // A week that already has written drafts shows them instead of planned spots (the builder never rewrites it).
   const writtenWeeks = new Set(monthDrafts.map((d) => Math.floor((Number(d.at.slice(8, 10)) - 1) / 7)));
   const videoName = (id: string | null) => planner.videos.find((v) => v.id === id)?.rawName ?? "";
@@ -261,28 +266,54 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
 
       <div className={card}>
         <h3 className="font-semibold text-[#1A3A5C] mb-1">Approved videos</h3>
+        <p className="text-xs text-slate-500 mb-2">
+          {planner.videos.length} offered{planner.hiddenVideos.length > 0 && <>, {planner.hiddenVideos.length} approved but not offered (below)</>}. Newest first, fresh ones ahead of ones already used in a post.
+        </p>
         {planner.videos.length === 0 ? (
-          <p className="text-sm text-slate-500">No approved videos yet. Open the Video tab, and press <strong>Approve this video</strong> on the ones you want. Video slots stay empty until you do.</p>
+          <p className="text-sm text-slate-500">No approved videos to offer yet. Open the Video tab, and press <strong>Approve this video</strong> on the ones you want. Video slots stay empty until you do.</p>
         ) : (
           <>
             <p className="text-xs text-slate-500 mb-2">Tick the videos for this month. They are placed in the order shown, one per video slot. A 2-part series fills two days: Part 1, then Part 2 the next day.</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {planner.videos.map((v) => (
-                <label key={v.id} className="flex items-start gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm">
-                  <input type="checkbox" className="mt-1" disabled={busy} checked={videoIds.includes(v.id)} onChange={() => setVideoIds(toggle(videoIds, v.id))} />
-                  <span>
-                    <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}{v.series && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">2-part series</span>}</span>
-                    <span className="block text-[11px] text-slate-400 font-mono break-all">{v.rawName}</span>
-                    {v.notes && <span className="block text-[11px] text-slate-500">{v.notes.slice(0, 80)}</span>}
-                  </span>
-                </label>
-              ))}
+              {planner.videos.map((v) => {
+                const rest = restsUntil(v.lastUsedAt);
+                const resting = !!rest && rest > new Date().toISOString().slice(0, 10);
+                return (
+                  <label key={v.id} className="flex items-start gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+                    <input type="checkbox" className="mt-1" disabled={busy} checked={videoIds.includes(v.id)} onChange={() => setVideoIds(toggle(videoIds, v.id))} />
+                    <span>
+                      <span className="font-medium text-slate-700">{PRODUCT_LABEL[v.product ?? "revalor"]}{v.series && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">2-part series</span>}</span>
+                      <span className="block text-[11px] text-slate-400 font-mono break-all">{v.rawName}</span>
+                      {v.lastUsedAt ? (
+                        <span className={`block text-[11px] ${resting ? "text-amber-700" : "text-slate-500"}`}>
+                          In {v.uses} {v.uses === 1 ? "post" : "posts"}, last {v.lastUsedAt.slice(0, 10)} · {resting ? `rests until ${rest}` : "free to reuse"}
+                        </span>
+                      ) : (
+                        <span className="block text-[11px] text-green-700">Not used yet</span>
+                      )}
+                      {v.notes && <span className="block text-[11px] text-slate-500">{v.notes.slice(0, 80)}</span>}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-            <label className="flex items-center gap-2 text-sm mt-3">
+            <label className="flex items-start gap-2 text-sm mt-3">
+              <input type="checkbox" className="mt-1" disabled={busy} checked={fillOthers} onChange={(e) => setFillOthers(e.target.checked)} />
+              <span>If video slots are left over, fill them with other approved videos — newest first, and one used in the last 30 days rests until its month is up</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm mt-1">
               <input type="checkbox" disabled={busy} checked={reuse} onChange={(e) => setReuse(e.target.checked)} />
-              If I run out, reuse the picked videos instead of leaving slots empty
+              Reuse the videos I ticked again if I still run out
             </label>
           </>
+        )}
+        {planner.hiddenVideos.length > 0 && (
+          <details className="mt-3 text-xs text-slate-600">
+            <summary className="cursor-pointer font-medium text-amber-700">{planner.hiddenVideos.length} approved {planner.hiddenVideos.length === 1 ? "video isn't" : "videos aren't"} offered here — why?</summary>
+            <ul className="list-disc pl-5 mt-1 space-y-0.5">
+              {planner.hiddenVideos.map((h) => <li key={h.name}><span className="font-mono">{h.name}</span> — {h.reason}</li>)}
+            </ul>
+          </details>
         )}
       </div>
 
