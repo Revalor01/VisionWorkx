@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
+import type { CampaignPost, CampaignWindow } from "@/lib/social/campaignPosts";
+import type { DraftPost } from "@/lib/social/monthPlanBuild";
+import MonthGrid, { type GridItem } from "./MonthGrid";
 import {
   MAX_POSTS_PER_WEEK,
   MAX_VIDEOS_PER_WEEK,
@@ -20,8 +23,12 @@ export interface PlannerInfo {
   brandName: string;
   connected: SocialPlatform[];
   videos: { id: string; product: SocialVideoProduct | null; notes: string | null; rawName: string; createdAt: string }[];
-  covered: SocialVideoProduct[];
-  coveredNames: string[];
+  /** Live or upcoming campaigns with Social included. */
+  windows: CampaignWindow[];
+  /** Posts campaigns already scheduled, across the months that can be planned. */
+  campaignPosts: CampaignPost[];
+  /** Drafts written from saved plans, across the same months. */
+  drafts: DraftPost[];
   plans: { id: string; month: string; status: string; config: Partial<PlanConfig> }[];
 }
 
@@ -56,9 +63,8 @@ export default function PlanTab({ planner, plannerError }: { planner: PlannerInf
 
 function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo; month: string; months: { value: string; label: string }[]; setMonth: (m: string) => void }) {
   const saved = planner.plans.find((p) => p.month === month);
-  const available = PLANNER_PRODUCTS.filter((p) => !planner.covered.includes(p));
-
-  const [products, setProducts] = useState<SocialVideoProduct[]>(saved?.config.products?.filter((p) => available.includes(p)) ?? available);
+  const [products, setProducts] = useState<SocialVideoProduct[]>(saved?.config.products?.filter((p) => PLANNER_PRODUCTS.includes(p)) ?? [...PLANNER_PRODUCTS]);
+  const [includeCampaign, setIncludeCampaign] = useState(saved?.config.includeCampaignProducts ?? false);
   const [platforms, setPlatforms] = useState<SocialPlatform[]>(saved?.config.platforms?.filter((p) => planner.connected.includes(p)) ?? planner.connected);
   const [postsPerWeek, setPostsPerWeek] = useState(saved?.config.postsPerWeek ?? 5);
   const [videosPerWeek, setVideosPerWeek] = useState(saved?.config.videosPerWeek ?? 1);
@@ -71,10 +77,28 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const [error, setError] = useState("");
   const [results, setResults] = useState<WeekResult[] | null>(null);
 
-  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse };
+  const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign };
   const videoProducts = useMemo(() => Object.fromEntries(planner.videos.map((v) => [v.id, v.product])), [planner.videos]);
   const weeks = monthWeeks(month);
-  const slots = buildSlots(config, month, videoProducts);
+  const monthCampaignPosts = planner.campaignPosts.filter((p) => p.at.startsWith(month));
+  const monthDrafts = planner.drafts.filter((d) => d.at.startsWith(month));
+  const slots = buildSlots(config, month, videoProducts, new Date(), { windows: planner.windows, posts: monthCampaignPosts.map((p) => ({ at: p.at, platform: p.platform })) });
+  // A week that already has written drafts shows them instead of planned spots (the builder never rewrites it).
+  const writtenWeeks = new Set(monthDrafts.map((d) => Math.floor((Number(d.at.slice(8, 10)) - 1) / 7)));
+  const videoName = (id: string | null) => planner.videos.find((v) => v.id === id)?.rawName ?? "";
+  const gridItems: GridItem[] = [
+    ...monthCampaignPosts.map((p): GridItem => ({ id: `c-${p.id}`, at: p.at, kind: "campaign", platform: p.platform, title: p.hook || p.caption, sub: p.campaignName })),
+    ...monthDrafts.map((d): GridItem => ({ id: `d-${d.id}`, at: d.at, kind: d.videoAssetId ? "video" : "draft", platform: d.platform, title: d.hook || d.caption, sub: `${PRODUCT_LABEL[d.product ?? "revalor"]} · ${d.status}` })),
+    ...slots
+      .filter((s) => !writtenWeeks.has(s.week))
+      .map((s, i): GridItem =>
+        s.kind === "video"
+          ? s.videoAssetId
+            ? { id: `v-${i}`, at: s.at, kind: "video", platform: s.platform, title: PRODUCT_LABEL[s.product], sub: videoName(s.videoAssetId) }
+            : { id: `v-${i}`, at: s.at, kind: "video-empty", platform: s.platform, title: "Needs an approved video" }
+          : { id: `p-${i}`, at: s.at, kind: "planned", platform: s.platform, title: PRODUCT_LABEL[s.product], sub: "not written yet" },
+      ),
+  ];
   const summary = summarizeSlots(slots);
   const problem = configProblem(config);
 
@@ -127,8 +151,11 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
         <p className="text-sm text-slate-500 mt-1">
           Every Revalor product except the Kids apps. Posts are written as scheduled <strong>drafts</strong> — nothing goes out until you approve it.
         </p>
-        {planner.coveredNames.length > 0 && (
-          <p className="text-xs text-amber-700 mt-2">A Renaissance campaign is running for {planner.coveredNames.join(", ")}, so the planner leaves {planner.coveredNames.length === 1 ? "it" : "them"} out.</p>
+        {planner.windows.length > 0 && (
+          <p className="text-xs text-purple-800 mt-2">
+            Campaign work is kept as it is (purple in the preview). The plan fills the empty spots around it and leaves a campaign&apos;s own product alone during its dates:{" "}
+            {planner.windows.map((w) => `${PRODUCT_LABEL[w.product]}${w.endsAt ? ` until ${w.endsAt.slice(5, 10)}` : ""}`).join(", ")}.
+          </p>
         )}
       </div>
 
@@ -136,14 +163,21 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
         <div className={card}>
           <h3 className="font-semibold text-[#1A3A5C] mb-2">Products</h3>
           {PLANNER_PRODUCTS.map((p) => {
-            const covered = planner.covered.includes(p);
+            const win = planner.windows.find((w) => w.product === p);
             return (
-              <label key={p} className={`flex items-center gap-2 text-sm py-1 ${covered ? "text-slate-400" : ""}`}>
-                <input type="checkbox" disabled={busy || covered} checked={products.includes(p)} onChange={() => setProducts(toggle(products, p))} />
-                {PRODUCT_LABEL[p]}{covered && " (campaign running)"}
+              <label key={p} className="flex items-center gap-2 text-sm py-1">
+                <input type="checkbox" disabled={busy} checked={products.includes(p)} onChange={() => setProducts(toggle(products, p))} />
+                {PRODUCT_LABEL[p]}
+                {win && <span className="text-[11px] text-purple-700">campaign{win.endsAt ? ` until ${win.endsAt.slice(5, 10)}` : ""}</span>}
               </label>
             );
           })}
+          {planner.windows.length > 0 && (
+            <label className="flex items-start gap-2 text-xs text-slate-600 mt-2">
+              <input type="checkbox" className="mt-0.5" disabled={busy} checked={includeCampaign} onChange={(e) => setIncludeCampaign(e.target.checked)} />
+              Also write about a campaign&apos;s product during its dates (may double up with the campaign)
+            </label>
+          )}
           <p className="text-[11px] text-slate-400 mt-2">Chorebit, FeelFlow and MindBit are never part of this plan.</p>
         </div>
 
@@ -200,7 +234,13 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
       </div>
 
       <div className={card}>
-        <h3 className="font-semibold text-[#1A3A5C] mb-2">The month</h3>
+        <h3 className="font-semibold text-[#1A3A5C] mb-2">Preview of the month</h3>
+        <p className="text-xs text-slate-500 mb-3">This is what the month will look like. It updates as you change the settings above, and costs nothing until you press the button below.</p>
+        <MonthGrid month={month} items={gridItems} windows={planner.windows} />
+      </div>
+
+      <div className={card}>
+        <h3 className="font-semibold text-[#1A3A5C] mb-2">The month, week by week</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -249,7 +289,7 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
           disabled={busy || !!problem || slots.length === 0}
           className="px-5 py-2.5 rounded-lg bg-[#1A3A5C] text-white text-sm font-semibold hover:bg-[#15304d] disabled:opacity-50"
         >
-          {busy ? "Working…" : saved?.status === "built" ? "Write the month again" : "Build my month"}
+          {busy ? "Working…" : "Write these as drafts"}
         </button>
         {progress && <span className="text-sm text-slate-500">{progress}</span>}
         {slots.length === 0 && !problem && <span className="text-sm text-slate-500">Nothing left to plan in this month.</span>}
@@ -266,7 +306,8 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
               </li>
             ))}
           </ul>
-          <a href="/admin/social?tab=calendar" className="inline-block mt-3 text-sm font-semibold text-[#1A3A5C] underline">Open the Calendar to see the month</a>
+          <a href="/admin/social?tab=plan" className="inline-block mt-3 mr-4 text-sm font-semibold text-[#1A3A5C] underline">Reload the preview with the written drafts</a>
+          <a href="/admin/social?tab=calendar" className="inline-block mt-3 text-sm font-semibold text-[#1A3A5C] underline">Open the Calendar</a>
         </div>
       )}
     </div>

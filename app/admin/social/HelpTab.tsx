@@ -48,8 +48,9 @@ export default function HelpTab() {
           <strong className="text-[#1A3A5C]">Approve this video</strong>, then tick them on the Plan tab.
         </Step>
         <Step n={3}>
-          Press <strong className="text-[#1A3A5C]">Build my month</strong>. Every post is saved as a scheduled draft you can see on the Calendar —
-          nothing goes out until you approve it. The Kids apps are never included.
+          Check the <strong className="text-[#1A3A5C]">Preview of the month</strong>. Campaign posts from Renaissance (purple) stay where they are and
+          the plan fills the empty spots around them. Then press <strong className="text-[#1A3A5C]">Write these as drafts</strong> — nothing goes
+          out until you approve it. The Kids apps are never included.
         </Step>
       </Section>
 

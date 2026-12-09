@@ -40,7 +40,7 @@ export interface CampaignCalendarRow {
   run_at: string | null;
 }
 
-type ActivityKind = "social" | "linkedin" | "video" | "blog" | "campaign";
+type ActivityKind = "social" | "renaissance" | "linkedin" | "video" | "blog" | "campaign";
 
 interface ActivityEvent {
   id: string;
@@ -56,6 +56,7 @@ interface ActivityEvent {
 
 const KIND_LABEL: Record<ActivityKind, string> = {
   social: "Social",
+  renaissance: "Campaign post",
   linkedin: "LinkedIn",
   video: "Video",
   blog: "SEO",
@@ -64,6 +65,7 @@ const KIND_LABEL: Record<ActivityKind, string> = {
 
 const KIND_DOT: Record<ActivityKind, string> = {
   social: "bg-sky-400",
+  renaissance: "bg-purple-500",
   linkedin: "bg-blue-700",
   video: "bg-violet-400",
   blog: "bg-green-400",
@@ -72,6 +74,7 @@ const KIND_DOT: Record<ActivityKind, string> = {
 
 const KIND_BADGE: Record<ActivityKind, string> = {
   social: "bg-sky-100 text-sky-700",
+  renaissance: "bg-purple-100 text-purple-800",
   linkedin: "bg-blue-100 text-blue-800",
   video: "bg-violet-100 text-violet-700",
   blog: "bg-green-100 text-green-700",
@@ -127,8 +130,11 @@ export default function CalendarTab({
   campaigns,
   videoJobs,
   linkedinPosts = [],
+  campaignPostNames = {},
 }: {
   linkedinPosts?: LinkedInPost[];
+  // social_content ids Renaissance campaigns created → the campaign's name.
+  campaignPostNames?: Record<string, string>;
   brands: SocialBrand[];
   content: SocialContent[];
   blogPosts: BlogPostCalendarRow[];
@@ -141,7 +147,7 @@ export default function CalendarTab({
   });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [activeKinds, setActiveKinds] = useState<Set<ActivityKind>>(
-    () => new Set<ActivityKind>(["social", "linkedin", "video", "blog", "campaign"])
+    () => new Set<ActivityKind>(["social", "renaissance", "linkedin", "video", "blog", "campaign"])
   );
 
   function toggleKind(k: ActivityKind) {
@@ -159,12 +165,13 @@ export default function CalendarTab({
     for (const c of content) {
       const dateStr = c.scheduled_at ?? c.posted_at ?? c.created_at;
       if (!dateStr) continue;
+      const campaignName = campaignPostNames[c.id];
       out.push({
         id: `social-${c.id}`,
-        kind: "social",
+        kind: campaignName ? "renaissance" : "social",
         date: new Date(dateStr),
         title: truncate(c.hook || c.caption, 60),
-        subtitle: brands.find((b) => b.id === c.brand_id)?.name ?? "—",
+        subtitle: campaignName ? `Campaign: ${campaignName}` : c.month_plan_id ? `${brands.find((b) => b.id === c.brand_id)?.name ?? "—"} · monthly plan` : brands.find((b) => b.id === c.brand_id)?.name ?? "—",
         status: calendarStatus(c),
         href: null,
         platform: c.platform,
@@ -230,7 +237,7 @@ export default function CalendarTab({
     }
 
     return out;
-  }, [content, linkedinPosts, videoJobs, blogPosts, campaigns, brands]);
+  }, [content, linkedinPosts, videoJobs, blogPosts, campaigns, brands, campaignPostNames]);
 
   const filteredEvents = useMemo(() => events.filter((e) => activeKinds.has(e.kind)), [events, activeKinds]);
 
@@ -263,7 +270,7 @@ export default function CalendarTab({
   );
 
   const monthCounts = useMemo(() => {
-    const counts: Record<ActivityKind, number> = { social: 0, linkedin: 0, video: 0, blog: 0, campaign: 0 };
+    const counts: Record<ActivityKind, number> = { social: 0, renaissance: 0, linkedin: 0, video: 0, blog: 0, campaign: 0 };
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
     for (const e of filteredEvents) {

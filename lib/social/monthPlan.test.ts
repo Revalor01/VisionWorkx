@@ -10,6 +10,7 @@ const base: PlanConfig = {
   weekThemes: {},
   videoAssetIds: [],
   reuseVideos: false,
+  includeCampaignProducts: false,
 };
 
 describe("monthWeeks", () => {
@@ -32,12 +33,12 @@ describe("normalizeConfig", () => {
     expect(config.products).toEqual(["visionworkx"]);
     expect(droppedProducts).toEqual(["chorebit", "feelflow", "mindbit", "revalor"]);
   });
-  it("drops products a live campaign covers, unconnected platforms and unapproved videos", () => {
+  it("drops unconnected platforms and unapproved videos, and clamps the numbers", () => {
     const { config } = normalizeConfig(
       { products: ["visionworkx", "sanctum"], platforms: ["facebook", "tiktok"], videoAssetIds: ["v1", "v2", "v1"], postsPerWeek: 99, videosPerWeek: -3 },
-      { connectedPlatforms: ["facebook"], eligibleVideoIds: ["v1"], coveredProducts: ["sanctum"] },
+      { connectedPlatforms: ["facebook"], eligibleVideoIds: ["v1"] },
     );
-    expect(config.products).toEqual(["visionworkx"]);
+    expect(config.products).toEqual(["visionworkx", "sanctum"]);
     expect(config.platforms).toEqual(["facebook"]);
     expect(config.videoAssetIds).toEqual(["v1"]);
     expect(config.postsPerWeek).toBe(14);
@@ -100,5 +101,40 @@ describe("buildSlots", () => {
   it("sends videos to the selected video platforms in turn", () => {
     const vids = slots.filter((s) => s.kind === "video").map((s) => s.platform);
     expect(new Set(vids)).toEqual(new Set(["facebook", "instagram", "youtube"]));
+  });
+});
+
+describe("buildSlots around campaign work", () => {
+  const wk0 = (s: { week: number }) => s.week === 0;
+  it("counts campaign posts toward the weekly quota", () => {
+    const campaign = {
+      windows: [],
+      posts: [
+        { at: "2026-12-02T14:00:00.000Z", platform: "facebook" as const },
+        { at: "2026-12-04T14:00:00.000Z", platform: "instagram" as const },
+        { at: "2026-12-06T14:00:00.000Z", platform: "facebook" as const },
+      ],
+    };
+    const slots = buildSlots(base, "2026-12", {}, NOW, campaign);
+    expect(slots.filter((s) => s.kind === "post" && wk0(s))).toHaveLength(2); // 5 wanted − 3 from the campaign
+    expect(slots.filter((s) => s.kind === "post" && s.week === 1)).toHaveLength(5); // other weeks untouched
+  });
+  it("keeps off a day and platform a campaign already uses", () => {
+    const campaign = { windows: [], posts: [{ at: "2026-12-01T14:00:00.000Z", platform: "facebook" as const }] };
+    const slots = buildSlots({ ...base, postsPerWeek: 14, platforms: ["facebook"] }, "2026-12", {}, NOW, campaign);
+    expect(slots.some((s) => s.kind === "post" && s.at.startsWith("2026-12-01") && s.platform === "facebook")).toBe(false);
+  });
+  it("does not write about a product during its campaign window, but does outside it", () => {
+    const campaign = { windows: [{ product: "visionworkx" as const, title: "VW push", startsAt: "2026-12-01T00:00:00Z", endsAt: "2026-12-15T00:00:00Z" }], posts: [] };
+    const slots = buildSlots(base, "2026-12", {}, NOW, campaign).filter((s) => s.kind === "post");
+    const vw = slots.filter((s) => s.product === "visionworkx");
+    expect(vw.length).toBeGreaterThan(0);
+    for (const s of vw) expect(new Date(s.at).getTime()).toBeGreaterThanOrEqual(new Date("2026-12-15T00:00:00Z").getTime());
+    expect(slots.filter((s) => s.week === 0).length).toBe(5); // other products fill the gaps
+  });
+  it("can include campaign products when asked", () => {
+    const campaign = { windows: [{ product: "visionworkx" as const, title: "x", startsAt: null, endsAt: null }], posts: [] };
+    const slots = buildSlots({ ...base, includeCampaignProducts: true }, "2026-12", {}, NOW, campaign);
+    expect(slots.some((s) => s.kind === "post" && s.product === "visionworkx" && s.week === 0)).toBe(true);
   });
 });

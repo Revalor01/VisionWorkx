@@ -6,7 +6,7 @@ import { ADMIN_SSO_COOKIE, verifySessionCookie } from "@/lib/adminSso";
 import SocialDashboard from "./SocialDashboard";
 import type { VideoJobCalendarRow } from "./CalendarTab";
 import { loadCampaignCoverage } from "@/lib/social/campaignCoverage";
-import { loadPlannerContext } from "@/lib/social/monthPlanBuild";
+import { loadPlannerContext, loadPlannerPreview } from "@/lib/social/monthPlanBuild";
 import type { PlannerInfo } from "./PlanTab";
 
 export default async function AdminSocialPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -65,12 +65,16 @@ export default async function AdminSocialPage({ searchParams }: { searchParams: 
       const ctx = await loadPlannerContext(service);
       if (ctx) {
         const { data: plans } = await service.from("social_month_plans").select("id, month, status, config").eq("brand_id", ctx.brand.id);
+        const now = new Date();
+        const months = [0, 1, 2].map((i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1)).toISOString().slice(0, 7));
+        const preview = await loadPlannerPreview(service, ctx.brand.id, months);
         planner = {
           brandName: ctx.brand.name,
           connected: ctx.connected,
           videos: ctx.videos,
-          covered: ctx.covered,
-          coveredNames: ctx.coveredNames,
+          windows: ctx.windows,
+          campaignPosts: preview.campaignPosts,
+          drafts: preview.drafts,
           plans: (plans ?? []) as PlannerInfo["plans"],
         };
       }

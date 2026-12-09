@@ -15,4 +15,8 @@ describe("calendarStatus", () => {
     expect(calendarStatus({ status: "scheduled", scheduled_at: at })).toBe("scheduled");
     expect(calendarStatus({ status: "posted", scheduled_at: at })).toBe("posted");
   });
+
+  it("keeps a monthly-plan draft a draft even with a video attached", () => {
+    expect(calendarStatus({ status: "draft", scheduled_at: "2026-12-10T14:00:00Z", video_asset_id: "v", month_plan_id: "p" })).toBe("draft");
+  });
 });

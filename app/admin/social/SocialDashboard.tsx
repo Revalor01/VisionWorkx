@@ -150,6 +150,7 @@ export default function SocialDashboard({
             campaigns={initialCampaigns}
             videoJobs={initialVideoJobs}
             linkedinPosts={linkedInPosts}
+            campaignPostNames={Object.fromEntries((planner?.campaignPosts ?? []).map((p) => [p.id, p.campaignName]))}
           />
         )}
         {tab === "performance" && <PerformanceTab brands={brands} />}

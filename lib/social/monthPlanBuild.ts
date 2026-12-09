@@ -2,10 +2,11 @@ import type { createServiceClient } from "@/lib/supabase";
 import type { SocialBrand, SocialMonthPlan, SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import { generateContentCalendar, type GeneratedPost } from "@/lib/social/contentGenerator";
 import { connectedPlatforms } from "@/lib/social/connectedPlatforms";
-import { loadCampaignCoverage, renaissanceSlug } from "@/lib/social/campaignCoverage";
+import { renaissanceSlug } from "@/lib/social/campaignCoverage";
+import { loadCampaignPosts, loadCampaignWindows, type CampaignPost, type CampaignWindow } from "@/lib/social/campaignPosts";
 import { loadFreeOffers } from "@/lib/social/freeOffers";
 import { evaluateApproval } from "@/lib/social/riskEvaluator";
-import { productPageUrl } from "@/lib/social/weeklyAutopilot";
+import { productOfLink, productPageUrl } from "@/lib/social/weeklyAutopilot";
 import { PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge";
 import {
   PLANNER_BRAND_NAME,
@@ -14,6 +15,8 @@ import {
   isPlannerProduct,
   monthWeeks,
   normalizeConfig,
+  PLANNER_PRODUCTS,
+  type CampaignContext,
   type PlanConfig,
   type PlanSlot,
 } from "@/lib/social/monthPlan";
@@ -33,9 +36,8 @@ export interface PlannerContext {
   connected: SocialPlatform[];
   /** Approved, finished, non-kids videos of the planner brand. */
   videos: EligibleVideo[];
-  /** Planner products a live Renaissance campaign is promoting right now (the plan stands down for them). */
-  covered: SocialVideoProduct[];
-  coveredNames: string[];
+  /** Live or upcoming Renaissance campaigns with Social included, per planner product. */
+  windows: CampaignWindow[];
 }
 
 /** Everything the planner may use right now. Null when the Revalor LLC brand row is missing. */
@@ -56,27 +58,70 @@ export async function loadPlannerContext(service: Service): Promise<PlannerConte
     .filter((a) => !isKidsProduct(a.studio_product))
     .map((a) => ({ id: a.id, product: a.studio_product, notes: a.notes, rawName: a.raw_path.split("/").pop() ?? a.raw_path, createdAt: a.created_at }));
 
-  let coveredSlugs = new Set<string>();
-  let coveredNames: string[] = [];
-  try {
-    const cov = await loadCampaignCoverage(service);
-    coveredSlugs = cov.covered;
-    coveredNames = cov.names;
-  } catch {
-    // Can't tell what a campaign covers → the build step refuses to run rather than double up (see buildPlanWeek).
-    throw new Error("Couldn't read Renaissance campaigns, so the planner can't tell which products are already covered. Try again in a minute.");
-  }
-  const covered = (["visionworkx", "proactive", "revalor_consulting", "sanctum"] as SocialVideoProduct[]).filter((p) => coveredSlugs.has(renaissanceSlug(p)));
+  // If campaigns can't be read this throws, so the plan never runs blind and doubles up on a campaign.
+  const windows = await loadCampaignWindows(service);
 
-  return { brand, connected, videos, covered, coveredNames };
+  return { brand, connected, videos, windows };
 }
 
 export function normalizeForContext(raw: unknown, ctx: PlannerContext) {
-  return normalizeConfig(raw, { connectedPlatforms: ctx.connected, eligibleVideoIds: ctx.videos.map((v) => v.id), coveredProducts: ctx.covered });
+  return normalizeConfig(raw, { connectedPlatforms: ctx.connected, eligibleVideoIds: ctx.videos.map((v) => v.id) });
 }
 
 export function videoProducts(ctx: PlannerContext): Record<string, SocialVideoProduct | null> {
   return Object.fromEntries(ctx.videos.map((v) => [v.id, v.product && isPlannerProduct(v.product) ? v.product : null]));
+}
+
+/** Campaign windows and the posts campaigns already scheduled in a month, for placing the plan around them. */
+export async function loadCampaignContext(service: Service, ctx: PlannerContext, month: string): Promise<{ context: CampaignContext; posts: CampaignPost[] }> {
+  const [y, m] = month.split("-").map(Number);
+  const from = new Date(Date.UTC(y, m - 1, 1)).toISOString();
+  const to = new Date(Date.UTC(y, m, 1)).toISOString();
+  const posts = await loadCampaignPosts(service, from, to);
+  return { context: { windows: ctx.windows, posts: posts.map((p) => ({ at: p.at, platform: p.platform })) }, posts };
+}
+
+export interface DraftPost {
+  id: string;
+  planId: string;
+  at: string;
+  platform: SocialPlatform;
+  product: string | null;
+  status: string;
+  hook: string | null;
+  caption: string;
+  videoAssetId: string | null;
+}
+
+/** Everything the Plan tab's month preview needs beyond the planner context: campaign posts and written drafts. */
+export async function loadPlannerPreview(service: Service, brandId: string, months: string[]): Promise<{ campaignPosts: CampaignPost[]; drafts: DraftPost[] }> {
+  const first = months[0];
+  const last = months[months.length - 1];
+  const [fy, fm] = first.split("-").map(Number);
+  const [ly, lm] = last.split("-").map(Number);
+  const from = new Date(Date.UTC(fy, fm - 1, 1)).toISOString();
+  const to = new Date(Date.UTC(ly, lm, 1)).toISOString();
+
+  const campaignPosts = (await loadCampaignPosts(service, from, to)).map((p) => ({ ...p, caption: p.caption.slice(0, 140) }));
+  const { data } = await service
+    .from("social_content")
+    .select("id, month_plan_id, scheduled_at, platform, link_url, status, hook, caption, video_asset_id")
+    .eq("brand_id", brandId)
+    .not("month_plan_id", "is", null)
+    .gte("scheduled_at", from)
+    .lt("scheduled_at", to);
+  const drafts: DraftPost[] = (data ?? []).map((d) => ({
+    id: d.id,
+    planId: d.month_plan_id as string,
+    at: d.scheduled_at as string,
+    platform: d.platform,
+    product: productOfLink(d.link_url, PLANNER_PRODUCTS),
+    status: d.status,
+    hook: d.hook,
+    caption: d.caption.slice(0, 140),
+    videoAssetId: d.video_asset_id,
+  }));
+  return { campaignPosts, drafts };
 }
 
 export interface WeekResult {
@@ -107,7 +152,8 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
   const block = weeks[week];
   if (!block) return { ...result, skipped: "That week isn't in this month." };
 
-  const slots = buildSlots(config, plan.month, videoProducts(ctx), now).filter((s) => s.week === week);
+  const { context: campaign } = await loadCampaignContext(service, ctx, plan.month);
+  const slots = buildSlots(config, plan.month, videoProducts(ctx), now, campaign).filter((s) => s.week === week);
   if (slots.length === 0) return { ...result, skipped: "No days left in this week." };
 
   const from = block.start.toISOString();
@@ -142,7 +188,7 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
         topics: theme ? [theme] : undefined,
         focusProduct: company ? undefined : PRODUCT_KNOWLEDGE[product]?.name ?? product,
         factsFor: company ? config.products : [product],
-        avoidProducts: ctx.coveredNames,
+        avoidProducts: config.includeCampaignProducts ? undefined : campaignProductNames(ctx.windows, product),
         freeOffers: offerKeys.map((p) => freeOffers[renaissanceSlug(p)]).filter((o): o is { name: string; offer: string } => !!o),
       });
       return { product, group, posts };
@@ -221,6 +267,11 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
 
   await service.from("social_month_plans").update({ status: "built", updated_at: new Date().toISOString() }).eq("id", plan.id);
   return result;
+}
+
+/** Display names of products a campaign is promoting (told to the writer to avoid), other than the one being written. */
+function campaignProductNames(windows: CampaignWindow[], writing: SocialVideoProduct): string[] {
+  return [...new Set(windows.map((w) => w.product))].filter((p) => p !== writing).map((p) => PRODUCT_KNOWLEDGE[p]?.name ?? p);
 }
 
 const TEXT_OK = (p: SocialPlatform) => p === "facebook" || p === "instagram";
