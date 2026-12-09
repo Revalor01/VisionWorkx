@@ -120,18 +120,25 @@ export default function VideoTab({
     }
   }
 
-  async function updateAsset(id: string, patch: { status?: SocialVideoStatus; notes?: string; finalPath?: string }) {
-    await fetch(`/api/social/video-assets/${id}`, {
+  async function updateAsset(id: string, patch: { status?: SocialVideoStatus; notes?: string; finalPath?: string; approved?: boolean }) {
+    const res = await fetch(`/api/social/video-assets/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body.error ?? `HTTP ${res.status}`);
+      return;
+    }
     setVideoAssets((prev) =>
-      prev.map((v) =>
-        v.id === id
-          ? { ...v, ...(patch.status ? { status: patch.status } : {}), ...(patch.finalPath ? { final_path: patch.finalPath } : {}) }
-          : v
-      )
+      prev.map((v) => {
+        if (v.id !== id) return v;
+        const next = { ...v, ...(patch.status ? { status: patch.status } : {}), ...(patch.finalPath ? { final_path: patch.finalPath } : {}) };
+        if (patch.approved !== undefined) next.approved_at = patch.approved ? new Date().toISOString() : null;
+        else if (patch.status && patch.status !== "ready" && patch.status !== "posted") next.approved_at = null;
+        return next;
+      })
     );
   }
 
@@ -212,8 +219,13 @@ export default function VideoTab({
           <div key={asset.id} className="bg-white border-2 border-[#B8860B] rounded-xl p-4">
             <div className="flex justify-between items-start mb-2">
               <span className="text-xs font-medium text-slate-500">{brandName(asset.brand_id)}</span>
-              <span className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full ${STATUS_STYLE[asset.status]}`}>
-                {STATUS_LABEL[asset.status]}
+              <span className="flex items-center gap-1.5">
+                {asset.approved_at && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-green-100 text-green-700">Approved</span>
+                )}
+                <span className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full ${STATUS_STYLE[asset.status]}`}>
+                  {STATUS_LABEL[asset.status]}
+                </span>
               </span>
             </div>
             <p className="text-xs text-slate-400 mb-3 font-mono">{asset.raw_path.split("/").pop()}</p>
@@ -271,6 +283,18 @@ export default function VideoTab({
                 />
                 <p className="text-[11px] text-slate-400 mt-1">Upload finished edit to mark Ready</p>
               </div>
+            )}
+
+            {(asset.status === "ready" || asset.status === "posted") && (
+              <button
+                type="button"
+                onClick={() => updateAsset(asset.id, { approved: !asset.approved_at })}
+                className={`mb-2 w-full text-sm font-semibold rounded-lg px-3 py-2 ${
+                  asset.approved_at ? "border border-green-600 text-green-700 hover:bg-green-50" : "bg-green-600 text-white hover:bg-green-700"
+                }`}
+              >
+                {asset.approved_at ? "Approved ✓ (click to unapprove)" : "Approve this video"}
+              </button>
             )}
 
             {asset.status === "generating" ? (
