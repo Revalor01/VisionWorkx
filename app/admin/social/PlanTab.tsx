@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import type { CampaignPost, CampaignWindow } from "@/lib/social/campaignPosts";
 import type { DraftPost } from "@/lib/social/monthPlanBuild";
@@ -59,25 +59,29 @@ interface WeekResult { week: number; created: number; rejected: number; missing:
 export default function PlanTab({ planner, plannerError }: { planner: PlannerInfo | null; plannerError?: string }) {
   const months = useMemo(() => upcomingMonths(), []);
   const [month, setMonth] = useState(months[0].value);
+  // What's been set up for each month so far this visit, so switching months (or tabs) doesn't throw the settings away.
+  const memory = useRef<Record<string, PlanConfig>>({});
 
   if (plannerError) return <div className="bg-white border-2 border-[#B8860B] rounded-xl p-6 text-sm text-red-700">{plannerError}</div>;
   if (!planner) return <div className="bg-white border-2 border-[#B8860B] rounded-xl p-6 text-sm text-slate-600">The Revalor LLC brand wasn&apos;t found, so there is nothing to plan yet.</div>;
 
-  return <PlanEditor key={month} planner={planner} month={month} months={months} setMonth={setMonth} />;
+  return <PlanEditor key={month} planner={planner} month={month} months={months} setMonth={setMonth} recall={(m) => memory.current[m]} remember={(m, c) => { memory.current[m] = c; }} />;
 }
 
-function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo; month: string; months: { value: string; label: string }[]; setMonth: (m: string) => void }) {
+function PlanEditor({ planner, month, months, setMonth, recall, remember }: { planner: PlannerInfo; month: string; months: { value: string; label: string }[]; setMonth: (m: string) => void; recall: (month: string) => PlanConfig | undefined; remember: (month: string, config: PlanConfig) => void }) {
   const saved = planner.plans.find((p) => p.month === month);
-  const [products, setProducts] = useState<SocialVideoProduct[]>(saved?.config.products?.filter((p) => PLANNER_PRODUCTS.includes(p)) ?? [...PLANNER_PRODUCTS]);
-  const [includeCampaign, setIncludeCampaign] = useState(saved?.config.includeCampaignProducts ?? false);
-  const [platforms, setPlatforms] = useState<SocialPlatform[]>(saved?.config.platforms?.filter((p) => planner.connected.includes(p)) ?? planner.connected);
-  const [postsPerWeek, setPostsPerWeek] = useState(saved?.config.postsPerWeek ?? 5);
-  const [videosPerWeek, setVideosPerWeek] = useState(saved?.config.videosPerWeek ?? 1);
-  const [themes, setThemes] = useState<Record<string, string>>(saved?.config.weekThemes ?? {});
+  // Settings from earlier in this visit win over the saved plan, which wins over the defaults.
+  const mem = recall(month);
+  const [products, setProducts] = useState<SocialVideoProduct[]>(mem?.products ?? saved?.config.products?.filter((p) => PLANNER_PRODUCTS.includes(p)) ?? [...PLANNER_PRODUCTS]);
+  const [includeCampaign, setIncludeCampaign] = useState(mem?.includeCampaignProducts ?? saved?.config.includeCampaignProducts ?? false);
+  const [platforms, setPlatforms] = useState<SocialPlatform[]>(mem?.platforms ?? saved?.config.platforms?.filter((p) => planner.connected.includes(p)) ?? planner.connected);
+  const [postsPerWeek, setPostsPerWeek] = useState(mem?.postsPerWeek ?? saved?.config.postsPerWeek ?? 5);
+  const [videosPerWeek, setVideosPerWeek] = useState(mem?.videosPerWeek ?? saved?.config.videosPerWeek ?? 1);
+  const [themes, setThemes] = useState<Record<string, string>>(mem?.weekThemes ?? saved?.config.weekThemes ?? {});
   // New plans start with the fresh videos ticked (never used in a post); ones already used are there to tick by hand.
-  const [videoIds, setVideoIds] = useState<string[]>(saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.filter((v) => !v.lastUsedAt).map((v) => v.id));
-  const [fillOthers, setFillOthers] = useState(saved?.config.fillWithOthers ?? true);
-  const [reuse, setReuse] = useState(saved?.config.reuseVideos ?? false);
+  const [videoIds, setVideoIds] = useState<string[]>(mem?.videoAssetIds ?? saved?.config.videoAssetIds?.filter((id) => planner.videos.some((v) => v.id === id)) ?? planner.videos.filter((v) => !v.lastUsedAt).map((v) => v.id));
+  const [fillOthers, setFillOthers] = useState(mem?.fillWithOthers ?? saved?.config.fillWithOthers ?? true);
+  const [reuse, setReuse] = useState(mem?.reuseVideos ?? saved?.config.reuseVideos ?? false);
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -90,6 +94,9 @@ function PlanEditor({ planner, month, months, setMonth }: { planner: PlannerInfo
   const [pulledBack, setPulledBack] = useState<number | null>(null);
 
   const config: PlanConfig = { products, platforms, postsPerWeek, videosPerWeek, weekThemes: themes, videoAssetIds: videoIds, reuseVideos: reuse, includeCampaignProducts: includeCampaign, fillWithOthers: fillOthers };
+  useEffect(() => {
+    remember(month, config);
+  });
   const videoProducts = useMemo(() => Object.fromEntries(planner.videos.map((v) => [v.id, v.product])), [planner.videos]);
   const weeks = monthWeeks(month);
   const monthCampaignPosts = planner.campaignPosts.filter((p) => p.at.startsWith(month));
