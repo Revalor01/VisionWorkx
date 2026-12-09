@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { buildSlots, configProblem, isKidsProduct, monthWeeks, normalizeConfig, summarizeSlots, weekLabel, type PlanConfig } from "./monthPlan";
+
+const NOW = new Date("2026-11-20T00:00:00Z");
+const base: PlanConfig = {
+  products: ["visionworkx", "proactive", "sanctum"],
+  platforms: ["facebook", "instagram", "youtube"],
+  postsPerWeek: 5,
+  videosPerWeek: 1,
+  weekThemes: {},
+  videoAssetIds: [],
+  reuseVideos: false,
+};
+
+describe("monthWeeks", () => {
+  it("cuts December into 7-day blocks with a short last block", () => {
+    const w = monthWeeks("2026-12");
+    expect(w.map((x) => x.days)).toEqual([7, 7, 7, 7, 3]);
+    expect(weekLabel(w[0])).toBe("Dec 1–7");
+    expect(weekLabel(w[4])).toBe("Dec 29–31");
+  });
+  it("is empty for a bad month", () => expect(monthWeeks("2026-13")).toEqual([]));
+});
+
+describe("normalizeConfig", () => {
+  const allowed = { connectedPlatforms: ["facebook", "instagram"] as const, eligibleVideoIds: ["v1"] };
+  it("never lets a kids product through", () => {
+    const { config, droppedProducts } = normalizeConfig(
+      { products: ["chorebit", "feelflow", "mindbit", "visionworkx", "revalor"], platforms: ["facebook"] },
+      { ...allowed, connectedPlatforms: [...allowed.connectedPlatforms] },
+    );
+    expect(config.products).toEqual(["visionworkx"]);
+    expect(droppedProducts).toEqual(["chorebit", "feelflow", "mindbit", "revalor"]);
+  });
+  it("drops products a live campaign covers, unconnected platforms and unapproved videos", () => {
+    const { config } = normalizeConfig(
+      { products: ["visionworkx", "sanctum"], platforms: ["facebook", "tiktok"], videoAssetIds: ["v1", "v2", "v1"], postsPerWeek: 99, videosPerWeek: -3 },
+      { connectedPlatforms: ["facebook"], eligibleVideoIds: ["v1"], coveredProducts: ["sanctum"] },
+    );
+    expect(config.products).toEqual(["visionworkx"]);
+    expect(config.platforms).toEqual(["facebook"]);
+    expect(config.videoAssetIds).toEqual(["v1"]);
+    expect(config.postsPerWeek).toBe(14);
+    expect(config.videosPerWeek).toBe(0);
+  });
+  it("isKidsProduct", () => {
+    expect(isKidsProduct("mindbit")).toBe(true);
+    expect(isKidsProduct("sanctum")).toBe(false);
+  });
+});
+
+describe("configProblem", () => {
+  it("needs a product and a text platform for posts", () => {
+    expect(configProblem({ ...base, products: [] })).toMatch(/product/);
+    expect(configProblem({ ...base, platforms: ["youtube"] })).toMatch(/Facebook or Instagram/);
+    expect(configProblem(base)).toBeNull();
+  });
+});
+
+describe("buildSlots", () => {
+  const slots = buildSlots(base, "2026-12", {}, NOW);
+  const posts = slots.filter((s) => s.kind === "post");
+
+  it("gives 5 posts in each full week and scales the 3-day tail", () => {
+    const sum = summarizeSlots(slots);
+    expect(sum.byWeek[0].posts).toBe(5);
+    expect(sum.byWeek[3].posts).toBe(5);
+    expect(sum.byWeek[4].posts).toBe(2);
+  });
+  it("only puts written posts on Facebook/Instagram and rotates products evenly", () => {
+    expect(new Set(posts.map((p) => p.platform))).toEqual(new Set(["facebook", "instagram"]));
+    const counts = posts.reduce<Record<string, number>>((m, p) => ((m[p.product] = (m[p.product] ?? 0) + 1), m), {});
+    const vals = Object.values(counts);
+    expect(Math.max(...vals) - Math.min(...vals)).toBeLessThanOrEqual(1);
+    expect(posts.some((p) => ["chorebit", "feelflow", "mindbit"].includes(p.product))).toBe(false);
+  });
+  it("skips days already past and keeps every slot in the future", () => {
+    const late = buildSlots(base, "2026-12", {}, new Date("2026-12-16T12:00:00Z"));
+    expect(late.length).toBeGreaterThan(0);
+    for (const s of late) expect(new Date(s.at).getTime()).toBeGreaterThan(new Date("2026-12-16T12:00:00Z").getTime());
+    expect(late.some((s) => s.week <= 1)).toBe(false);
+  });
+  it("makes no slots for a month that is over", () => {
+    expect(buildSlots(base, "2026-10", {}, NOW)).toEqual([]);
+  });
+  it("leaves video slots empty when no approved video is picked", () => {
+    const sum = summarizeSlots(slots);
+    expect(sum.videos).toBe(5);
+    expect(sum.videosFilled).toBe(0);
+  });
+  it("places picked videos in order, then leaves the rest empty, or reuses them", () => {
+    const cfg = { ...base, videoAssetIds: ["a", "b"] };
+    const once = buildSlots(cfg, "2026-12", { a: "sanctum", b: null }, NOW).filter((s) => s.kind === "video");
+    expect(once.map((s) => s.videoAssetId)).toEqual(["a", "b", null, null, null]);
+    expect(once[0].product).toBe("sanctum");
+    expect(once[1].product).toBe("revalor");
+    const reused = buildSlots({ ...cfg, reuseVideos: true }, "2026-12", {}, NOW).filter((s) => s.kind === "video");
+    expect(reused.map((s) => s.videoAssetId)).toEqual(["a", "b", "a", "b", "a"]);
+  });
+  it("sends videos to the selected video platforms in turn", () => {
+    const vids = slots.filter((s) => s.kind === "video").map((s) => s.platform);
+    expect(new Set(vids)).toEqual(new Set(["facebook", "instagram", "youtube"]));
+  });
+});

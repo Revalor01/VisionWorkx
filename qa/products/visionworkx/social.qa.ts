@@ -58,3 +58,14 @@ qa({ id: "visionworkx/social/linkedin-automation-requires-admin", area: "Social"
   expect((await request.get("/api/social/linkedin/automation")).status()).toBe(401);
   expect((await request.put("/api/social/linkedin/automation", { data: { enabled: false } })).status()).toBe(401);
 });
+
+qa({ id: "visionworkx/social/month-plan-requires-admin", area: "Social", title: "Saving a monthly plan needs the admin" }, async ({ request }) => {
+  const res = await request.put("/api/social/plan", { data: { month: "2099-01", config: { products: ["visionworkx"], platforms: ["facebook"] } } });
+  expect(res.status()).toBe(401);
+});
+
+qa({ id: "visionworkx/social/month-plan-build-requires-admin", area: "Social", title: "Writing a plan's week needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  const res = await request.post(`/api/social/plan/${id}/build`, { data: { week: 0 } });
+  expect(res.status()).toBe(401);
+});
