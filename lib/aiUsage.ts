@@ -38,6 +38,7 @@ export type AiUsageSource =
   | "social_recap_script"
   | "social_studio_subject"
   | "linkedin_post_generate"
+  | "linkedin_lesson_generate"
   | "marketing_email"
   | "mobile_push"
   | "mobile_sms"

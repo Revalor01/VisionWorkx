@@ -114,7 +114,28 @@ scheduled time.
 - If nothing reads the feed, due posts stay `approved` and are never marked posted.
 - Posts more than 48 hours past due drop out of the feed and won't be sent.
 
+## AI in Practice — personal-profile lesson series
+
+A separate panel on the LinkedIn tab (below the company-page posts) for a **numbered series of
+practical-AI lessons** the owner posts to their **personal** profile by hand. It has nothing to do
+with the Zapier feed, scheduling or the company page — a lesson can never go out as a Revalor LLC
+company post.
+
+- **Generate Lesson N** (optional topic box) writes one technique-of-the-day in the owner's teach-it
+  voice via `lib/social/linkedinLessonGenerator.ts` (Claude Sonnet 4.6, logged to `ai_usage_log` as
+  `linkedin_lesson_generate`). It's auto-numbered, fed the techniques already covered so it won't
+  repeat, and ends with a one-line teaser for the next lesson.
+- Each lesson card: edit hook/caption/hashtags → **Save edits**, **Copy caption + hashtags**
+  (client-side, no link), **Mark as posted** (just for your own tracking; it doesn't post anywhere).
+- Store: `vw_linkedin_lessons` (migration `20240101000116_vw_linkedin_lessons.sql`; RLS on, no
+  policies, service-role only). Statuses `draft → posted` only.
+- Routes (admin only): `GET` / `POST /api/social/linkedin/lessons`,
+  `PATCH` / `DELETE /api/social/linkedin/lessons/[id]`.
+- Code: `lib/social/linkedinLessons.ts` (+ `.test.ts`), `lib/social/linkedinLessonGenerator.ts`,
+  `app/admin/social/LinkedInLessonsPanel.tsx`.
+
 ## QA
 
 `visionworkx/social/linkedin-feed-requires-token`, `visionworkx/social/linkedin-schedule-requires-admin`,
-`visionworkx/social/linkedin-image-requires-admin`, `visionworkx/social/linkedin-automation-requires-admin`.
+`visionworkx/social/linkedin-image-requires-admin`, `visionworkx/social/linkedin-automation-requires-admin`,
+`visionworkx/social/linkedin-lessons-requires-admin`, `visionworkx/social/linkedin-lesson-edit-requires-admin`.
