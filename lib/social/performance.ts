@@ -106,3 +106,11 @@ export async function getTopHooks(
     .slice(0, limit)
     .map((p) => p.hook as string);
 }
+
+/** Every platform the Performance tab always lists, in order, even before its first post. */
+export const PERFORMANCE_PLATFORMS = ["facebook", "instagram", "tiktok", "youtube"] as const;
+
+/** The four main platforms first (so YouTube and TikTok show with 0 posts), then any other platform that has posts. Pure. */
+export function platformsToShow(withPosts: string[]): string[] {
+  return [...PERFORMANCE_PLATFORMS, ...[...new Set(withPosts)].filter((p) => !(PERFORMANCE_PLATFORMS as readonly string[]).includes(p))];
+}

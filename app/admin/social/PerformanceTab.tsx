@@ -65,6 +65,9 @@ const fmt = (n: number | null | undefined) =>
 const pct = (x: number | null | undefined) =>
   x == null ? "—" : `${(x * 100).toFixed(1)}%`;
 
+// TikTok and YouTube post through SocialAPI.ai, which doesn't return reach or engagement, so only posts and tracked-link clicks are real for them.
+const NO_NATIVE_STATS = ["tiktok", "youtube"];
+
 function platformIcon(p: string) {
   if (p === "facebook") return <FacebookIcon />;
   if (p === "instagram") return <InstagramIcon uid={`perf-${p}`} />;
@@ -370,9 +373,9 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                         {p.platform}
                       </td>
                       <td className="py-1.5 text-right">{p.postCount}</td>
-                      {native && <td className="py-1.5 text-right">{fmt(p.totalReach)}</td>}
-                      {native && <td className="py-1.5 text-right">{fmt(p.totalEngagements)}</td>}
-                      {native && <td className="py-1.5 text-right">{pct(p.avgEngagementRate)}</td>}
+                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : fmt(p.totalReach)}</td>}
+                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : fmt(p.totalEngagements)}</td>}
+                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : pct(p.avgEngagementRate)}</td>}
                       <td className="py-1.5 text-right">{fmt(p.totalTrackedClicks)}</td>
                     </tr>
                   ))}
@@ -385,6 +388,7 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                   )}
                 </tbody>
               </table>
+              <p className="mt-2 text-[11px] text-slate-400">TikTok and YouTube don&apos;t share reach or engagement with us, so for them posts and tracked link clicks are the real numbers. Instagram and TikTok captions can&apos;t hold a clickable link, so their clicks stay at 0.</p>
             </div>
 
             {/* best posting hours — needs engagement rates, so only once Facebook shares stats */}
