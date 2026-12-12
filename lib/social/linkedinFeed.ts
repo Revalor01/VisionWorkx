@@ -29,6 +29,16 @@ type FeedPost = Pick<LinkedInPost, "id" | "hook" | "caption" | "hashtags" | "pro
 export const LINKEDIN_ACCOUNTS = ["page", "profile"] as const;
 export type LinkedInAccount = (typeof LINKEDIN_ACCOUNTS)[number];
 
+// Owner's call 2026-12-12: post to the Revalor LLC company page only, not the
+// personal profile. The profile Zap still polls its feed URL, but that feed is
+// always empty while this is false. Flip to true to send to both again.
+export const PROFILE_POSTING_ENABLED = false;
+
+/** Whether scheduled posts go out to this account's feed. */
+export function accountEnabled(a: LinkedInAccount): boolean {
+  return a === "page" || PROFILE_POSTING_ENABLED;
+}
+
 /** ?account= value → account; anything else (incl. missing) is the company page. */
 export function parseAccount(v: string | null | undefined): LinkedInAccount {
   return v === "profile" ? "profile" : "page";

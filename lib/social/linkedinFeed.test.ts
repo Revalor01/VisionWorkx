@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFeedXml, duePosts, feedTokenValid, feedVisible, linkedinProductPage, parseAccount, postText, postsToMarkPosted } from "./linkedinFeed";
+import { accountEnabled, PROFILE_POSTING_ENABLED, buildFeedXml, duePosts, feedTokenValid, feedVisible, linkedinProductPage, parseAccount, postText, postsToMarkPosted } from "./linkedinFeed";
 
 const NOW = Date.parse("2026-11-24T14:30:00Z");
 const min = 60_000;
@@ -146,5 +146,13 @@ describe("buildFeedXml", () => {
     const xml = buildFeedXml([], "https://x.test", NOW);
     expect(xml).toContain("<channel>");
     expect(xml).not.toContain("<item>");
+  });
+});
+
+describe("accountEnabled", () => {
+  it("posts to the company page only while the profile is switched off", () => {
+    expect(accountEnabled("page")).toBe(true);
+    expect(accountEnabled("profile")).toBe(PROFILE_POSTING_ENABLED);
+    expect(PROFILE_POSTING_ENABLED).toBe(false);
   });
 });
