@@ -22,8 +22,6 @@ export const PLANNER_PRODUCTS: SocialVideoProduct[] = ["visionworkx", "proactive
 /** Text-and-image posts only go where they can publish on their own. TikTok and YouTube need a video. */
 export const TEXT_PLATFORMS: SocialPlatform[] = ["facebook", "instagram"];
 export const VIDEO_PLATFORMS: SocialPlatform[] = ["facebook", "instagram", "tiktok", "youtube"];
-/** A video goes to all of these together, at the same time (whichever of them the plan has picked). */
-export const VIDEO_TOGETHER_PLATFORMS: SocialPlatform[] = ["facebook", "instagram", "tiktok"];
 
 export const MAX_POSTS_PER_WEEK = 14;
 export const MAX_VIDEOS_PER_WEEK = 7;
@@ -231,7 +229,6 @@ export function buildSlots(
   const occupied = new Set(campaignPosts.map((p) => `${p.platform}|${dayKeyUtc(new Date(p.at))}`));
 
   let postCounter = 0;
-  let videoCounter = 0;
   let videoPointer = 0;
   const usedFallback = new Set<string>();
 
@@ -284,10 +281,8 @@ export function buildSlots(
       const dayIdx = Math.min(days.length - 1, Math.floor(((k + 0.5) * days.length) / videoCount));
       const picked = config.videoAssetIds;
       const eveningAt = dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]);
-      // A video goes to Facebook, Instagram and TikTok together (the ones this plan picked);
-      // only when none of those is picked does it rotate through what's left (e.g. YouTube).
-      const together = videoPlatforms.filter((p) => VIDEO_TOGETHER_PLATFORMS.includes(p));
-      const targets = together.length > 0 ? together : [videoPlatforms[videoCounter % videoPlatforms.length]];
+      // A video goes to every video platform this plan picked (Facebook, Instagram, TikTok, YouTube) together.
+      const targets = videoPlatforms;
       const platform = targets[0];
       let videoAssetId: string | null = null;
       let fromFallback = false;
@@ -331,7 +326,6 @@ export function buildSlots(
           });
         });
       }
-      videoCounter++;
     }
   }
 
