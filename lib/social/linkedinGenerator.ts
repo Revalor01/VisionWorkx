@@ -23,6 +23,40 @@ export interface GeneratedLinkedInPost {
   hashtags: string[];
 }
 
+// Optional "guide this post" inputs from the one-off generator: a light brief
+// the operator fills in before generating, so the draft is aimed instead of
+// the model guessing. All optional; an empty brief behaves exactly as before.
+export interface LinkedInBrief {
+  /** What the reader should do (a CTA phrase). Honoured only on story/promo;
+   *  insight posts stay pure value whatever this says. */
+  goal?: string;
+  /** What to emphasise (a feature, a benefit, an angle). */
+  angle?: string;
+  /** Who the post is for. */
+  audience?: string;
+  /** The post will go out with a video, so write it to sit above one. */
+  hasVideo?: boolean;
+}
+
+// Turn a brief into prompt lines. Keeps the CTA off insight posts (the post
+// type rules forbid a pitch there) and never lets the video note describe the
+// video's contents.
+function briefLines(brief: LinkedInBrief | undefined, postType: LinkedInPostType): string[] {
+  if (!brief) return [];
+  const lines: string[] = [];
+  if (brief.angle?.trim()) lines.push(`- Emphasise: ${brief.angle.trim()}`);
+  if (brief.audience?.trim()) lines.push(`- Who it's for: ${brief.audience.trim()}`);
+  if (brief.goal?.trim() && postType !== "insight") {
+    lines.push(`- Call to action: ${brief.goal.trim()}. Exactly one CTA, in the body (never the hook).`);
+  }
+  if (brief.hasVideo) {
+    lines.push(
+      `- This post goes out with a short video walkthrough above it. Write it to sit above a video (you may invite the reader to watch it), but do NOT describe the video's contents or claim it shows anything specific.`,
+    );
+  }
+  return lines;
+}
+
 const PRODUCT_ANGLES: Record<Exclude<LinkedInProduct, "revalor">, string> = {
   visionworkx: `Angle it toward: a small business whose website gets visitors but doesn't capture them (no booking, no quote, no follow-up), getting leads and bookings without rebuilding the site or hiring a developer, concrete examples of a module on a real kind of business (a quote calculator for a contractor, online booking for a salon, an intake form for a consultant), or the automation that confirms to the customer and alerts the owner the moment someone submits. VisionWorkx is NOT an app builder and does not build websites or full apps — it adds modules to a site the business already has.`,
   proactive: `Angle it toward: the difference between generic advice and working through one real decision, the daily-prompt habit-building angle, or what "leadership coaching" means when it's software instead of a person.`,
@@ -85,6 +119,7 @@ export async function generateLinkedInPost(params: {
   topic?: string;
   product?: LinkedInProduct;
   postType?: LinkedInPostType;
+  brief?: LinkedInBrief;
 }): Promise<GeneratedLinkedInPost> {
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const product = params.product ?? "visionworkx";
@@ -98,11 +133,13 @@ export async function generateLinkedInPost(params: {
       : productContext(product);
   const systemPrompt = `${SYSTEM_PROMPT_HEADER}\n${POST_TYPE_RULES[postType]}\n\n${context}\n\n${OUTPUT_RULES}`;
 
-  const userPrompt = params.topic
+  const basePrompt = params.topic
     ? `Write the post about: ${params.topic}`
     : postType === "insight"
       ? `Pick one practical business/operations topic this product's audience deals with and write the post.`
       : `Pick the most compelling real use case or offer grounded in the facts above and write the post.`;
+  const lines = briefLines(params.brief, postType);
+  const userPrompt = lines.length ? `${basePrompt}\n\nFollow this brief:\n${lines.join("\n")}` : basePrompt;
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
