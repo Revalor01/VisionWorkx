@@ -40,6 +40,16 @@ const VIDEO_PRODUCT_LABEL: Record<SocialVideoProduct, string> = {
 
 const IMPORTED_FILENAME_PREFIX = "Imported: ";
 
+// "Goal" choices for the guide panel. The value is the CTA phrasing sent to
+// the generator; an empty value means no specific CTA. Ignored on insight
+// posts (they stay pure value).
+const CTA_OPTIONS: { value: string; label: string }[] = [
+  { value: "", label: "No specific call to action" },
+  { value: "sign up and start using it", label: "Sign up / start the plan" },
+  { value: "book a call or a workflow review", label: "Book a call" },
+  { value: "visit the product page to learn more", label: "Learn more (visit the page)" },
+];
+
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
@@ -88,6 +98,12 @@ export default function LinkedInTab({
   const [topic, setTopic] = useState("");
   const [product, setProduct] = useState<LinkedInProduct>("visionworkx");
   const [postType, setPostType] = useState<LinkedInPostType | "auto">("auto");
+  // "Guide this post": optional brief the operator fills in before generating.
+  const [showGuide, setShowGuide] = useState(false);
+  const [goal, setGoal] = useState("");
+  const [angle, setAngle] = useState("");
+  const [audience, setAudience] = useState("");
+  const [hasVideo, setHasVideo] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const [automation, setAutomation] = useState<{ settings: LinkedInAutomation; active: boolean }>({
@@ -133,10 +149,14 @@ export default function LinkedInTab({
     setGenerating(true);
     setError("");
     try {
+      const brief =
+        showGuide && (goal || angle.trim() || audience.trim() || hasVideo)
+          ? { goal: goal || undefined, angle: angle.trim() || undefined, audience: audience.trim() || undefined, hasVideo }
+          : undefined;
       const res = await fetch("/api/social/linkedin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: topic.trim() || undefined, product, postType: postType === "auto" ? slotType : postType }),
+        body: JSON.stringify({ topic: topic.trim() || undefined, product, postType: postType === "auto" ? slotType : postType, brief }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
@@ -159,7 +179,8 @@ export default function LinkedInTab({
               Pick a <strong className="text-[#1A3A5C]">Product</strong> (VisionWorkx Modules / Proactive / Revalor
               Consulting / Revalor Company Wide) and a <strong className="text-[#1A3A5C]">Post type</strong>, optionally
               type a topic, and click <strong className="text-[#1A3A5C]">Generate Post</strong>. Claude writes a draft in
-              your founder voice. <strong className="text-[#1A3A5C]">Auto</strong> follows the 4-week rotation: week 1
+              your founder voice. Open <strong className="text-[#1A3A5C]">Guide this post</strong> to aim it — goal/CTA,
+              audience, angle, and whether it&apos;ll carry a video. <strong className="text-[#1A3A5C]">Auto</strong> follows the 4-week rotation: week 1
               and 3 are pure-value business tips (no pitch), week 2 is a product story, week 4 is one promotion.
             </HelpStep>
             <HelpStep n={2}>
@@ -191,8 +212,9 @@ export default function LinkedInTab({
               approved posts into the next free slots. Scheduled posts also show on the Calendar tab.
             </HelpStep>
             <HelpStep n={7}>
-              Or post it yourself: click <strong className="text-[#1A3A5C]">Copy caption + hashtags</strong>, paste it
-              into LinkedIn, then come back and click <strong className="text-[#1A3A5C]">Mark as posted</strong>.
+              Or post it yourself: click <strong className="text-[#1A3A5C]">Copy caption + hashtags</strong> (it also
+              includes the product&apos;s tracked link, so clicks still show on Performance), paste it into LinkedIn,
+              attach your video if you have one, then come back and click <strong className="text-[#1A3A5C]">Mark as posted</strong>.
             </HelpStep>
           </HelpButton>
         </div>
@@ -239,6 +261,56 @@ export default function LinkedInTab({
             {generating ? "Generating…" : "Generate Post"}
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowGuide((v) => !v)}
+          className="mt-3 text-xs font-medium text-sky-700 hover:underline"
+        >
+          {showGuide ? "Hide guide" : "Guide this post (optional)"}
+        </button>
+
+        {showGuide && (
+          <div className="mt-3 border border-slate-200 rounded-lg p-4 bg-slate-50 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-500 mb-1">Goal / call to action</span>
+              <select
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+              >
+                {CTA_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              {goal && (postType === "auto" ? slotType : postType) === "insight" && (
+                <span className="block text-[11px] text-amber-700 mt-1">Insight posts stay pure value — the CTA is skipped.</span>
+              )}
+            </label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-500 mb-1">Audience (who it&apos;s for)</span>
+              <input
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+                placeholder="e.g. founders, contractors, small-business owners"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="block text-xs font-medium text-slate-500 mb-1">Angle (what to emphasise)</span>
+              <input
+                value={angle}
+                onChange={(e) => setAngle(e.target.value)}
+                placeholder="e.g. the Collaborator AI coach, booking without a developer"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex items-center gap-2 sm:col-span-2 text-sm text-slate-700">
+              <input type="checkbox" checked={hasVideo} onChange={(e) => setHasVideo(e.target.checked)} />
+              This post will include a video walkthrough (write it to sit above a video)
+            </label>
+          </div>
+        )}
       </div>
 
       <LinkedInAutomationPanel
@@ -456,8 +528,33 @@ function PostCard({
   }
 
   async function copyCaption() {
-    const full = hashtags.trim() ? `${caption}\n\n${hashtags.split(",").map((h) => `#${h.trim()}`).join(" ")}` : caption;
-    await navigator.clipboard.writeText(full);
+    // Prefer the server's full post text, which appends this post's tracked
+    // product link (the same /go link a scheduled post gets) so a hand-posted
+    // post carries the link and its clicks count. Fall back to the local
+    // caption + hashtags if that call fails.
+    const localFallback = () =>
+      hashtags.trim() ? `${caption}\n\n${hashtags.split(",").map((h) => `#${h.trim()}`).join(" ")}` : caption;
+    const textPromise = fetch(`/api/social/linkedin/${post.id}/share-text`)
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+        return String(body.text);
+      })
+      .catch(() => localFallback());
+    try {
+      // Hand the promise to ClipboardItem so the copy keeps the click's user
+      // gesture across the await (Chrome); writeText after an await can be
+      // blocked. Older browsers: resolve first, then writeText.
+      if (typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "text/plain": textPromise.then((t) => new Blob([t], { type: "text/plain" })) }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(await textPromise);
+      }
+    } catch {
+      await navigator.clipboard.writeText(localFallback());
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

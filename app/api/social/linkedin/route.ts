@@ -18,7 +18,13 @@ export async function POST(req: NextRequest) {
   if (!isAdmin(user)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // postType: insight | story | promo; omitted = whatever this week's rotation slot calls for.
-  let body: { topic?: string; product?: LinkedInProduct; postType?: LinkedInPostType };
+  // brief: optional "guide this post" inputs from the one-off generator.
+  let body: {
+    topic?: string;
+    product?: LinkedInProduct;
+    postType?: LinkedInPostType;
+    brief?: { goal?: string; angle?: string; audience?: string; hasVideo?: boolean };
+  };
   try {
     body = await req.json();
   } catch {
@@ -34,9 +40,15 @@ export async function POST(req: NextRequest) {
   }
   const postType = body.postType ?? rotationType(new Date());
 
+  // Keep only known brief fields and cap the free-text ones.
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, 500) : undefined);
+  const brief = body.brief
+    ? { goal: str(body.brief.goal), angle: str(body.brief.angle), audience: str(body.brief.audience), hasVideo: body.brief.hasVideo === true }
+    : undefined;
+
   const service = createServiceClient();
   try {
-    const post = await generateLinkedInPost({ topic: body.topic, product, postType });
+    const post = await generateLinkedInPost({ topic: body.topic, product, postType, brief });
     const { data: inserted, error } = await service
       .from("linkedin_posts")
       .insert({ hook: post.hook, caption: post.caption, hashtags: post.hashtags, product })

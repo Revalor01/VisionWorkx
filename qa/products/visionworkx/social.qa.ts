@@ -59,6 +59,18 @@ qa({ id: "visionworkx/social/linkedin-automation-requires-admin", area: "Social"
   expect((await request.put("/api/social/linkedin/automation", { data: { enabled: false } })).status()).toBe(401);
 });
 
+qa({ id: "visionworkx/social/linkedin-generate-requires-admin", area: "Social", title: "Generating a LinkedIn post (with a brief) needs the admin" }, async ({ request }) => {
+  const res = await request.post("/api/social/linkedin", {
+    data: { product: "proactive", postType: "story", brief: { goal: "sign up and start using it", angle: "qa angle", audience: "founders", hasVideo: true } },
+  });
+  expect(res.status()).toBe(401);
+});
+
+qa({ id: "visionworkx/social/linkedin-share-text-requires-admin", area: "Social", title: "Copy text with the tracked product link needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  expect((await request.get(`/api/social/linkedin/${id}/share-text`)).status()).toBe(401);
+});
+
 qa({ id: "visionworkx/social/linkedin-lessons-requires-admin", area: "Social", title: "Listing or generating AI-in-Practice lessons needs the admin" }, async ({ request }) => {
   expect((await request.get("/api/social/linkedin/lessons")).status()).toBe(401);
   expect((await request.post("/api/social/linkedin/lessons", { data: { topic: "qa" } })).status()).toBe(401);

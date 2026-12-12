@@ -18,7 +18,24 @@ social crons (`social-generate`, `social-publish`) never touch `linkedin_posts`.
 Zapier posts the hook, caption, a tracked link to the product's page (`Learn more: …/go/<code>`,
 skipped if the caption already links to products.revalorllc.com) and `#hashtags`, whatever the
 post's product, plus the post's image if it has one. **Videos aren't sent**, so post anything that needs its video by hand (Copy
-caption + hashtags → Mark as posted).
+caption + hashtags → Mark as posted). **Copy caption + hashtags** includes the same tracked product
+link a scheduled post would get (via `GET /api/social/linkedin/[id]/share-text`, admin only), so a
+hand-posted post still carries its link and its clicks still count on Performance.
+
+## Guide a one-off post (optional)
+
+The one-off generator on the LinkedIn tab has an optional **Guide this post** panel. Fill in any of:
+
+- **Goal / call to action** — no CTA, sign up / start, book a call, or learn more. Honoured on
+  story and promo posts only; an **insight** post stays pure value, so the CTA is skipped (the panel
+  says so).
+- **Audience** — who the post is for.
+- **Angle** — what to emphasise (a feature, a benefit).
+- **This post will include a video** — writes the post to sit above a video (it may invite the
+  reader to watch) without describing the video's contents.
+
+Left blank, the generator behaves exactly as before. The brief is sent as an optional `brief` object
+on `POST /api/social/linkedin` and never stored — it only shapes the generated draft.
 
 ### Image (optional)
 
@@ -78,7 +95,9 @@ LinkedIn posts (approved, scheduled or posted) also show on **/admin/social → 
   30+ minutes is marked `posted` (`posted_at = scheduled_at`). This only happens if the post is
   still approved and its `scheduled_at` hasn't changed.
 - Code: `lib/social/linkedinFeed.ts` (+ `.test.ts`), `lib/social/linkedinImage.ts` (+ `.test.ts`),
-  `app/api/social/linkedin/feed/route.ts`, `app/api/social/linkedin/[id]/image-upload-url/`,
+  `lib/social/linkedinGenerator.ts` (the `brief`), `app/api/social/linkedin/route.ts` (generate),
+  `app/api/social/linkedin/feed/route.ts`, `app/api/social/linkedin/[id]/share-text/route.ts`
+  (manual copy text + tracked link), `app/api/social/linkedin/[id]/image-upload-url/`,
   `app/api/social/linkedin/[id]/image-url/`, `app/admin/social/LinkedInTab.tsx`.
 
 ## Zapier setup (free plan)
@@ -138,4 +157,5 @@ company post.
 
 `visionworkx/social/linkedin-feed-requires-token`, `visionworkx/social/linkedin-schedule-requires-admin`,
 `visionworkx/social/linkedin-image-requires-admin`, `visionworkx/social/linkedin-automation-requires-admin`,
+`visionworkx/social/linkedin-generate-requires-admin`, `visionworkx/social/linkedin-share-text-requires-admin`,
 `visionworkx/social/linkedin-lessons-requires-admin`, `visionworkx/social/linkedin-lesson-edit-requires-admin`.
