@@ -79,6 +79,8 @@ export type SocialContentSource = "internal" | "competitor_watch";
 export type SocialAutonomyFlagKind = "banned_word" | "high_risk" | "publish_failure" | "inbox_escalation" | "needs_media";
 export type LinkedInPostStatus = "draft" | "approved" | "posted";
 export type LinkedInProduct = "visionworkx" | "proactive" | "revalor_consulting" | "revalor";
+// Personal "AI in Practice" lessons: manual-copy only, so just draft -> posted.
+export type LinkedInLessonStatus = "draft" | "posted";
 
 export interface LeadSignal {
   tier: 1 | 2 | 3 | 4;
@@ -1577,6 +1579,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      vw_linkedin_lessons: {
+        Row: {
+          id: string;
+          lesson_number: number;
+          topic: string | null;
+          hook: string | null;
+          caption: string;
+          hashtags: string[];
+          status: LinkedInLessonStatus;
+          posted_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          lesson_number: number;
+          topic?: string | null;
+          hook?: string | null;
+          caption: string;
+          hashtags?: string[];
+          status?: LinkedInLessonStatus;
+          posted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          topic?: string | null;
+          hook?: string | null;
+          caption?: string;
+          hashtags?: string[];
+          status?: LinkedInLessonStatus;
+          posted_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       social_content_metrics: {
         Row: {
           id: string;
@@ -1948,6 +1986,7 @@ export type SocialVideoAsset = Database["public"]["Tables"]["social_video_assets
 export type SocialContent = Database["public"]["Tables"]["social_content"]["Row"];
 export type SocialMonthPlan = Database["public"]["Tables"]["social_month_plans"]["Row"];
 export type LinkedInPost = Database["public"]["Tables"]["linkedin_posts"]["Row"];
+export type LinkedInLesson = Database["public"]["Tables"]["vw_linkedin_lessons"]["Row"];
 export type SocialContentMetrics = Database["public"]["Tables"]["social_content_metrics"]["Row"];
 export type ShortLink = Database["public"]["Tables"]["short_links"]["Row"];
 export type LinkClick = Database["public"]["Tables"]["link_clicks"]["Row"];

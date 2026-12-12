@@ -5,6 +5,7 @@ import { createBrowserClient } from "@/lib/supabase-browser";
 import type { LinkedInPost, LinkedInPostStatus, LinkedInProduct, SocialBrand, SocialVideoAsset, SocialVideoProduct } from "@/lib/database.types";
 import HelpButton, { HelpStep } from "./HelpButton";
 import LinkedInAutomationPanel from "./LinkedInAutomationPanel";
+import LinkedInLessonsPanel from "./LinkedInLessonsPanel";
 import { AUTOMATION_DEFAULTS, automationActive, nextSlots, type LinkedInAutomation } from "@/lib/social/linkedinAutomation";
 import { FEED_WINDOW_MS } from "@/lib/social/linkedinFeed";
 import { LINKEDIN_POST_TYPES, POST_TYPE_LABEL, rotationType, rotationWeek, type LinkedInPostType } from "@/lib/social/linkedinRotation";
@@ -268,6 +269,8 @@ export default function LinkedInTab({
           ))}
         </div>
       )}
+
+      <LinkedInLessonsPanel />
     </div>
   );
 }

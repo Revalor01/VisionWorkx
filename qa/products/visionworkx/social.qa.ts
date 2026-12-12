@@ -59,6 +59,17 @@ qa({ id: "visionworkx/social/linkedin-automation-requires-admin", area: "Social"
   expect((await request.put("/api/social/linkedin/automation", { data: { enabled: false } })).status()).toBe(401);
 });
 
+qa({ id: "visionworkx/social/linkedin-lessons-requires-admin", area: "Social", title: "Listing or generating AI-in-Practice lessons needs the admin" }, async ({ request }) => {
+  expect((await request.get("/api/social/linkedin/lessons")).status()).toBe(401);
+  expect((await request.post("/api/social/linkedin/lessons", { data: { topic: "qa" } })).status()).toBe(401);
+});
+
+qa({ id: "visionworkx/social/linkedin-lesson-edit-requires-admin", area: "Social", title: "Editing or deleting an AI-in-Practice lesson needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  expect((await request.patch(`/api/social/linkedin/lessons/${id}`, { data: { status: "posted" } })).status()).toBe(401);
+  expect((await request.delete(`/api/social/linkedin/lessons/${id}`)).status()).toBe(401);
+});
+
 qa({ id: "visionworkx/social/month-plan-requires-admin", area: "Social", title: "Saving a monthly plan needs the admin" }, async ({ request }) => {
   const res = await request.put("/api/social/plan", { data: { month: "2099-01", config: { products: ["visionworkx"], platforms: ["facebook"] } } });
   expect(res.status()).toBe(401);
