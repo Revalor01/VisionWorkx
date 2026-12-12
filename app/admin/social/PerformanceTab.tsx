@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useOnChange } from "@/lib/hooks";
 import type { SocialBrand } from "@/lib/database.types";
+import PostingLog from "./PostingLog";
 import { FacebookIcon, InstagramIcon, LinkedInIcon, TikTokIcon, YouTubeIcon } from "./PlatformIcons";
 
 interface PostRow {
@@ -154,6 +155,8 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
         </div>
         {loading && <span className="text-sm text-slate-400">Loading…</span>}
       </div>
+
+      <PostingLog brands={brands} brandId={brandId} days={days} />
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">

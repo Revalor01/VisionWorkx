@@ -302,7 +302,7 @@ export async function publishPost(
     console.error(`[publishPost] post ${post.id} failed:`, err);
     await service
       .from("social_content")
-      .update({ status: "failed", failure_reason: (err as Error).message })
+      .update({ status: "failed", failure_reason: (err as Error).message, updated_at: new Date().toISOString() })
       .eq("id", post.id);
     return { ok: false, error: (err as Error).message };
   }
