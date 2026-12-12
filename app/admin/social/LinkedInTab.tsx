@@ -177,14 +177,14 @@ export default function LinkedInTab({
               To post it automatically, pick a date and time and click{" "}
               <strong className="text-[#1A3A5C]">Schedule</strong>. When that time arrives, Zapier picks it up
               (within about 15 minutes) and posts the hook, caption, a link to the product&apos;s page, the hashtags and the
-              image (if you uploaded one) to both the Revalor LLC page and your personal profile, whatever the product.
+              image (if you uploaded one) to the Revalor LLC company page (not your personal profile), whatever the product.
               Clicks on that link show up on the Performance tab. Videos aren&apos;t sent, so post those yourself. It&apos;s marked posted on its
               own about 30 minutes later. Click <strong className="text-[#1A3A5C]">Unschedule</strong> any time
               before then to stop it.
             </HelpStep>
             <HelpStep n={6}>
               <strong className="text-[#1A3A5C]">Automation</strong> (box above the posts): the On / Paused button stops or
-              starts sending to both accounts. <strong className="text-[#1A3A5C]">How often</strong> sets the slots
+              starts sending to the Revalor LLC page. <strong className="text-[#1A3A5C]">How often</strong> sets the slots
               (weekly, twice a week, every other week), <strong className="text-[#1A3A5C]">Run for</strong> sets an end date
               after which it stops on its own, and <strong className="text-[#1A3A5C]">Fill open slots</strong> schedules your
               approved posts into the next free slots. Scheduled posts also show on the Calendar tab.
@@ -196,8 +196,8 @@ export default function LinkedInTab({
           </HelpButton>
         </div>
         <p className="text-sm text-slate-500 mb-4">
-          Nothing goes out until you approve a post. Then either schedule it (Zapier posts it to the Revalor LLC page
-          and your personal profile at that time) or copy it and post it on LinkedIn yourself.
+          Nothing goes out until you approve a post. Then either schedule it (Zapier posts it to the Revalor LLC company
+          page at that time; your personal profile is switched off) or copy it and post it on LinkedIn yourself.
         </p>
         {error && <div className="mb-3 p-2 rounded-lg bg-red-100 border border-red-300 text-red-700 text-sm">{error}</div>}
         <div className="flex gap-3 items-center">

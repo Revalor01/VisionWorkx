@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase";
 import {
   FEED_IMAGE_URL_TTL_SECONDS,
   FEED_WINDOW_MS,
+  accountEnabled,
   accountPlatform,
   buildFeedXml,
   duePosts,
@@ -38,9 +39,11 @@ export async function GET(req: NextRequest) {
   const service = createServiceClient();
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://vision-workx.vercel.app";
 
-  // Paused (or the run's end date passed): serve an empty feed and mark
-  // nothing posted, so scheduled posts wait for the owner to resume.
-  if (!automationActive(await loadAutomation(service), now)) {
+  // Paused (or the run's end date passed), or an account switched off (the
+  // personal profile, see PROFILE_POSTING_ENABLED): serve an empty feed and mark
+  // nothing posted from it, so scheduled posts wait for the owner to resume and
+  // the page feed alone marks posts posted.
+  if (!accountEnabled(account) || !automationActive(await loadAutomation(service), now)) {
     return new NextResponse(buildFeedXml([], siteUrl, now, {}, {}, account), {
       status: 200,
       headers: { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },

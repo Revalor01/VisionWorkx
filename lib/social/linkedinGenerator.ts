@@ -43,7 +43,7 @@ function productContext(product: LinkedInProduct): string {
 // Follows Revalor's LinkedIn strategy (linkedin-strategy skill): founder
 // first-person voice, value first, a 4-week rotation of post types
 // (lib/social/linkedinRotation.ts) and problem-first hooks.
-const SYSTEM_PROMPT_HEADER = `You write LinkedIn posts for the founder of Revalor LLC, a small veteran-owned software company. The post goes out on the founder's personal profile and the Revalor LLC company page. Revalor's throughline: less manual, more human.
+const SYSTEM_PROMPT_HEADER = `You write LinkedIn posts for the founder of Revalor LLC, a small veteran-owned software company. The post goes out on the Revalor LLC company page. Revalor's throughline: less manual, more human.
 
 Voice:
 - First person, as the founder ("I", "we" for the team). A real operator sharing what they've seen, not a brand account.

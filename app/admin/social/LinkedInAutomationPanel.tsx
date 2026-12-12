@@ -110,7 +110,7 @@ export default function LinkedInAutomationPanel({
 
   const ended = settings.enabled && settings.ends_at && !active;
   const statusText = active
-    ? `On: approved posts go to the Revalor LLC page and your personal profile at their scheduled time${settings.ends_at ? `, until ${formatDay(settings.ends_at)}` : ""}.`
+    ? `On: approved posts go to the Revalor LLC page at their scheduled time${settings.ends_at ? `, until ${formatDay(settings.ends_at)}` : ""}.`
     : ended
       ? `Ended ${formatDay(settings.ends_at!)}. Nothing is sent. Pick a new duration to start again.`
       : "Paused: nothing is sent to either account. Scheduled posts wait until you turn it back on.";

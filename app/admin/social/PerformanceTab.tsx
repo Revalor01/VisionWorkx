@@ -306,7 +306,7 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
             </div>
           )}
 
-          {/* LinkedIn: both accounts (Revalor LLC page + personal profile) via Zapier */}
+          {/* LinkedIn via Zapier: Revalor LLC page (personal profile switched off 2026-12-12, PROFILE_POSTING_ENABLED) */}
           {data.linkedin && (
             <div className="bg-white border border-[#B8860B] rounded-xl p-4">
               <h3 className="text-sm font-semibold text-[#1A3A5C] mb-1 flex items-center gap-2">
