@@ -22,6 +22,8 @@ export const PLANNER_PRODUCTS: SocialVideoProduct[] = ["visionworkx", "proactive
 /** Text-and-image posts only go where they can publish on their own. TikTok and YouTube need a video. */
 export const TEXT_PLATFORMS: SocialPlatform[] = ["facebook", "instagram"];
 export const VIDEO_PLATFORMS: SocialPlatform[] = ["facebook", "instagram", "tiktok", "youtube"];
+/** A video goes to all of these together, at the same time (whichever of them the plan has picked). */
+export const VIDEO_TOGETHER_PLATFORMS: SocialPlatform[] = ["facebook", "instagram", "tiktok"];
 
 export const MAX_POSTS_PER_WEEK = 14;
 export const MAX_VIDEOS_PER_WEEK = 7;
@@ -66,6 +68,8 @@ export interface PlanSlot {
   videoAssetId: string | null;
   /** Set when the video is one part of a 2-part series (Part 2 goes out the day after Part 1). */
   part?: 1 | 2;
+  /** Set on the extra copies of a video slot: the same video at the same time on another platform. The first platform's slot carries the writing; these reuse it. */
+  alsoOn?: true;
 }
 
 export interface MonthWeek {
@@ -280,7 +284,11 @@ export function buildSlots(
       const dayIdx = Math.min(days.length - 1, Math.floor(((k + 0.5) * days.length) / videoCount));
       const picked = config.videoAssetIds;
       const eveningAt = dayAt(days[dayIdx], HOURS_UTC[HOURS_UTC.length - 1]);
-      const platform = videoPlatforms[videoCounter % videoPlatforms.length];
+      // A video goes to Facebook, Instagram and TikTok together (the ones this plan picked);
+      // only when none of those is picked does it rotate through what's left (e.g. YouTube).
+      const together = videoPlatforms.filter((p) => VIDEO_TOGETHER_PLATFORMS.includes(p));
+      const targets = together.length > 0 ? together : [videoPlatforms[videoCounter % videoPlatforms.length]];
+      const platform = targets[0];
       let videoAssetId: string | null = null;
       let fromFallback = false;
       if (picked.length > 0) {
@@ -304,16 +312,23 @@ export function buildSlots(
       else if (picked.length > 0) videoPointer++;
 
       const product = (videoAssetId && videoProductById[videoAssetId]) || "revalor";
-      slots.push({ week: week.index, at: eveningAt, platform, product, kind: "video", videoAssetId, ...(videoAssetId && part2Id ? { part: 1 as const } : {}) });
+      // An empty slot stays one slot; a filled one is copied to every other target platform.
+      const everywhere = videoAssetId ? targets : [platform];
+      everywhere.forEach((p, n) => {
+        slots.push({ week: week.index, at: eveningAt, platform: p, product, kind: "video", videoAssetId, ...(videoAssetId && part2Id ? { part: 1 as const } : {}), ...(n > 0 ? { alsoOn: true as const } : {}) });
+      });
       if (videoAssetId && part2Id) {
-        slots.push({
-          week: Math.floor((part2Day.getUTCDate() - 1) / 7),
-          at: dayAt(part2Day, HOURS_UTC[1]),
-          platform,
-          product,
-          kind: "video",
-          videoAssetId: part2Id,
-          part: 2,
+        targets.forEach((p, n) => {
+          slots.push({
+            week: Math.floor((part2Day.getUTCDate() - 1) / 7),
+            at: dayAt(part2Day, HOURS_UTC[1]),
+            platform: p,
+            product,
+            kind: "video",
+            videoAssetId: part2Id,
+            part: 2,
+            ...(n > 0 ? { alsoOn: true as const } : {}),
+          });
         });
       }
       videoCounter++;
@@ -336,8 +351,8 @@ export function summarizeSlots(slots: PlanSlot[]): SlotSummary {
   const out: SlotSummary = { posts: 0, videos: 0, videosFilled: 0, byProduct: {}, byPlatform: {}, byWeek: {} };
   for (const s of slots) {
     const week = (out.byWeek[s.week] ??= { posts: 0, videos: 0 });
-    if (s.part === 2) {
-      // Part 2 of a series is the same video slot as Part 1: it adds a post, not another slot.
+    if (s.part === 2 || s.alsoOn) {
+      // Part 2 of a series, or the same video on another platform: it adds a post, not another slot.
       out.byProduct[s.product] = (out.byProduct[s.product] ?? 0) + 1;
       out.byPlatform[s.platform] = (out.byPlatform[s.platform] ?? 0) + 1;
       continue;

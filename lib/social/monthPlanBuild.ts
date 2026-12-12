@@ -219,7 +219,9 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
     .lt("scheduled_at", to);
   if ((already ?? 0) > 0) return { ...result, skipped: "This week already has posts from this plan. Remove its drafts in the Content tab first to write it again." };
 
-  const writable = slots.filter((s) => s.kind === "post" || s.videoAssetId);
+  // Copies of a video on its other platforms reuse the first platform's writing, so they aren't written separately.
+  const mirrors = slots.filter((s) => s.alsoOn);
+  const writable = slots.filter((s) => !s.alsoOn && (s.kind === "post" || s.videoAssetId));
   result.videosMissing = slots.filter((s) => s.kind === "video" && !s.videoAssetId).length;
 
   const freeOffers = await loadFreeOffers();
@@ -307,6 +309,10 @@ export async function buildPlanWeek(service: Service, plan: SocialMonthPlan, wee
         month_plan_id: plan.id,
         auto_image: false,
       });
+      // The same video, same words, same minute on its other platforms (Instagram, TikTok).
+      for (const m of mirrors.filter((m) => m.at === slot.at && m.videoAssetId === slot.videoAssetId && m.part === slot.part)) {
+        rows.push({ ...rows[rows.length - 1], platform: m.platform });
+      }
     }
   }
 

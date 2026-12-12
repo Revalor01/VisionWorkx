@@ -342,7 +342,7 @@ function PlanEditor({ planner, month, months, setMonth, recall, remember }: { pl
             <tbody>
               {weeks.map((w) => {
                 const s = summary.byWeek[w.index];
-                const weekVideos = slots.filter((x) => x.week === w.index && x.kind === "video");
+                const weekVideos = slots.filter((x) => x.week === w.index && x.kind === "video" && !x.alsoOn);
                 const filled = weekVideos.filter((x) => x.videoAssetId).length;
                 return (
                   <tr key={w.index} className="border-b border-slate-100">
