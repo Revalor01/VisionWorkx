@@ -92,16 +92,35 @@ describe("buildSlots", () => {
   });
   it("places picked videos in order, then leaves the rest empty, or reuses them", () => {
     const cfg = { ...base, videoAssetIds: ["a", "b"] };
-    const once = buildSlots(cfg, "2026-12", { a: "sanctum", b: null }, NOW).filter((s) => s.kind === "video");
+    const once = buildSlots(cfg, "2026-12", { a: "sanctum", b: null }, NOW).filter((s) => s.kind === "video" && !s.alsoOn);
     expect(once.map((s) => s.videoAssetId)).toEqual(["a", "b", null, null, null]);
     expect(once[0].product).toBe("sanctum");
     expect(once[1].product).toBe("revalor");
-    const reused = buildSlots({ ...cfg, reuseVideos: true }, "2026-12", {}, NOW).filter((s) => s.kind === "video");
+    const reused = buildSlots({ ...cfg, reuseVideos: true }, "2026-12", {}, NOW).filter((s) => s.kind === "video" && !s.alsoOn);
     expect(reused.map((s) => s.videoAssetId)).toEqual(["a", "b", "a", "b", "a"]);
   });
-  it("sends videos to the selected video platforms in turn", () => {
-    const vids = slots.filter((s) => s.kind === "video").map((s) => s.platform);
-    expect(new Set(vids)).toEqual(new Set(["facebook", "instagram", "youtube"]));
+  it("posts each filled video on Facebook, Instagram and TikTok together, at the same time", () => {
+    const cfg = { ...base, platforms: ["facebook", "instagram", "tiktok", "youtube"] as PlanConfig["platforms"], videoAssetIds: ["a", "b"] };
+    const vids = buildSlots(cfg, "2026-12", {}, NOW).filter((s) => s.kind === "video" && s.videoAssetId);
+    for (const id of ["a", "b"]) {
+      const copies = vids.filter((s) => s.videoAssetId === id);
+      expect(copies.map((s) => s.platform).sort()).toEqual(["facebook", "instagram", "tiktok"]); // YouTube is not part of the set
+      expect(new Set(copies.map((s) => s.at)).size).toBe(1);
+      expect(copies.filter((s) => s.alsoOn)).toHaveLength(2); // one slot carries the writing, two reuse it
+    }
+  });
+  it("uses only the together-platforms this plan picked, and falls back to rotating when none is picked", () => {
+    const withVideo = { ...base, videoAssetIds: ["a"] };
+    const fbIg = buildSlots(withVideo, "2026-12", {}, NOW).filter((s) => s.videoAssetId === "a").map((s) => s.platform).sort();
+    expect(fbIg).toEqual(["facebook", "instagram"]);
+    const ytOnly = buildSlots({ ...withVideo, platforms: ["youtube"] }, "2026-12", {}, NOW).filter((s) => s.kind === "video");
+    expect(new Set(ytOnly.map((s) => s.platform))).toEqual(new Set(["youtube"]));
+    expect(ytOnly.some((s) => s.alsoOn)).toBe(false);
+  });
+  it("keeps an empty video slot as a single slot", () => {
+    const empty = buildSlots(base, "2026-12", {}, NOW).filter((s) => s.kind === "video");
+    expect(empty).toHaveLength(5);
+    expect(empty.every((s) => !s.alsoOn && s.videoAssetId === null)).toBe(true);
   });
 });
 
@@ -142,7 +161,7 @@ describe("buildSlots around campaign work", () => {
 
 describe("2-part video series", () => {
   const cfg = { ...base, videosPerWeek: 1, videoAssetIds: ["p1"] };
-  const parts = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video" && x.videoAssetId);
+  const parts = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video" && x.videoAssetId && !x.alsoOn);
   it("puts Part 2 on the day after Part 1, same platform and product", () => {
     const slots = buildSlots({ ...cfg, reuseVideos: false }, "2026-12", { p1: "sanctum", p2: "sanctum" }, NOW, undefined, { p1: "p2" });
     const [a, b] = parts(slots);
@@ -160,7 +179,7 @@ describe("2-part video series", () => {
     const sum = summarizeSlots(slots);
     expect(sum.videos).toBe(5); // 5 weekly video slots, Part 2 doesn't add another
     expect(sum.videosFilled).toBe(1);
-    expect(Object.values(sum.byPlatform).reduce((n, v) => n + v, 0)).toBe(sum.posts + 2);
+    expect(Object.values(sum.byPlatform).reduce((n, v) => n + v, 0)).toBe(sum.posts + 4); // Part 1 and Part 2, each on Facebook and Instagram
   });
   it("leaves the slot empty when Part 2 would fall after the month ends", () => {
     // Only the last 3 days of December remain, so the single video slot can't have a next day if it lands on the 31st.
@@ -186,7 +205,7 @@ describe("planStandsDown", () => {
 
 describe("filling empty video slots with other approved videos", () => {
   const cfg = { ...base, videosPerWeek: 1, fillWithOthers: true, videoAssetIds: [] as string[] };
-  const ids = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video").map((x) => x.videoAssetId);
+  const ids = (slots: ReturnType<typeof buildSlots>) => slots.filter((x) => x.kind === "video" && !x.alsoOn).map((x) => x.videoAssetId);
   it("uses unpicked videos newest first, each once", () => {
     const fb = [{ id: "new", lastUsedAt: null }, { id: "old", lastUsedAt: null }];
     expect(ids(buildSlots(cfg, "2026-12", {}, NOW, undefined, {}, fb))).toEqual(["new", "old", null, null, null]);
