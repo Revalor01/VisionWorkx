@@ -6,6 +6,7 @@ import { ADMIN_SSO_COOKIE, verifySessionCookie } from "@/lib/adminSso";
 import {
   getBrandPostPerformance,
   performanceScore,
+  platformsToShow,
   rawEngagements,
   type PostPerformance,
 } from "@/lib/social/performance";
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
     })
     .sort((a, b) => b.followers - a.followers);
 
-  const platforms = [...new Set(posts.map((p) => p.platform))];
+  const platforms = platformsToShow(posts.map((p) => p.platform));
   const byPlatform = platforms.map((platform) => {
     const ps = posts.filter((p) => p.platform === platform);
     return {
