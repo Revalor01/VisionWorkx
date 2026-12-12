@@ -5,6 +5,7 @@ import type { SocialPlatform, SocialVideoProduct } from "@/lib/database.types";
 import type { CampaignPost, CampaignWindow } from "@/lib/social/campaignPosts";
 import type { DraftPost } from "@/lib/social/monthPlanBuild";
 import { fallbackVideos, restsUntil } from "@/lib/social/videoUsage";
+import { QUICK_PLATFORMS, pickQuickVideo, quickPostPlatforms } from "@/lib/social/quickPost";
 import MonthGrid, { type GridItem } from "./MonthGrid";
 import {
   MAX_POSTS_PER_WEEK,
@@ -205,6 +206,7 @@ function PlanEditor({ planner, month, months, setMonth, recall, remember }: { pl
 
   return (
     <div className="space-y-4">
+      <QuickPost planner={planner} card={card} />
       <div className={card}>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-bold text-[#1A3A5C]">Plan a month — {planner.brandName}</h2>
@@ -454,6 +456,146 @@ function PlanEditor({ planner, month, months, setMonth, recall, remember }: { pl
           </ul>
           <a href="/admin/social?tab=plan" className="inline-block mt-3 mr-4 text-sm font-semibold text-[#1A3A5C] underline">Reload the preview with the written drafts</a>
           <a href="/admin/social?tab=calendar" className="inline-block mt-3 text-sm font-semibold text-[#1A3A5C] underline">Open the Calendar</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+interface QuickResult {
+  video: { id: string; name: string };
+  reason: "fresh" | "rested" | "reused" | "chosen";
+  at: string;
+  immediate: boolean;
+  part2Scheduled: boolean;
+  skipped: SocialPlatform[];
+  results: { platform: SocialPlatform; status: "posted" | "scheduled" | "failed"; error?: string }[];
+}
+
+const REASON_TEXT: Record<QuickResult["reason"], string> = {
+  fresh: "never used in a post",
+  rested: "its 30-day rest is over",
+  reused: "every video for this product was used recently, so this is the one used longest ago",
+  chosen: "picked by you",
+};
+
+/** Pick a product → an approved video is chosen for it and goes to every connected platform together; the posts land on the Calendar. */
+function QuickPost({ planner, card }: { planner: PlannerInfo; card: string }) {
+  const productsWithVideo = useMemo(() => {
+    const have = new Set(planner.videos.map((v) => v.product ?? "revalor"));
+    return ([...PLANNER_PRODUCTS, "revalor"] as string[]).filter((p) => have.has(p as SocialVideoProduct));
+  }, [planner.videos]);
+  const [product, setProduct] = useState(productsWithVideo[0] ?? "");
+  const [chosenId, setChosenId] = useState("");
+  const [when, setWhen] = useState<"now" | "later">("now");
+  const [at, setAt] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<QuickResult | null>(null);
+
+  const forProduct = planner.videos.filter((v) => (v.product ?? "revalor") === product);
+  const pick = useMemo(() => pickQuickVideo(planner.videos, product, chosenId || null), [planner.videos, product, chosenId]);
+  const { send, skipped } = quickPostPlatforms(planner.connected);
+  const laterProblem = when === "later" && !at ? "Pick a date and time." : "";
+  const canSend = !!pick && send.length > 0 && !laterProblem && !busy;
+
+  async function go() {
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      const res = await fetch("/api/social/plan/quick-post", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product, videoAssetId: chosenId || undefined, when: when === "now" ? "now" : new Date(at).toISOString() }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) setError(j.error ?? `Failed (${res.status})`);
+      else setResult(j as QuickResult);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+
+  if (productsWithVideo.length === 0) {
+    return (
+      <div className={card}>
+        <h2 className="text-lg font-bold text-[#1A3A5C]">Quick post</h2>
+        <p className="text-sm text-slate-500 mt-1">No approved videos yet. Open the Video tab and press <strong>Approve this video</strong>, then pick a product here to post it everywhere at once.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={card}>
+      <h2 className="text-lg font-bold text-[#1A3A5C]">Quick post</h2>
+      <p className="text-sm text-slate-500 mb-3">Pick a product. An approved video is chosen for you and posted to every connected platform together. The posts also show on the Calendar.</p>
+      <div className="grid gap-3 md:grid-cols-3">
+        <label className="text-sm">
+          <span className="block text-xs font-semibold text-slate-500 mb-1">Product</span>
+          <select value={product} onChange={(e) => { setProduct(e.target.value); setChosenId(""); setConfirming(false); }} disabled={busy} className="w-full border border-slate-300 rounded-lg px-3 py-1.5">
+            {productsWithVideo.map((p) => <option key={p} value={p}>{PRODUCT_LABEL[p] ?? p}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="block text-xs font-semibold text-slate-500 mb-1">Video</span>
+          <select value={chosenId} onChange={(e) => { setChosenId(e.target.value); setConfirming(false); }} disabled={busy} className="w-full border border-slate-300 rounded-lg px-3 py-1.5">
+            <option value="">Auto-pick{pick && !chosenId ? `: ${pick.video.rawName}` : ""}</option>
+            {forProduct.map((v) => <option key={v.id} value={v.id}>{v.rawName}{v.lastUsedAt ? " (used)" : ""}</option>)}
+          </select>
+        </label>
+        <div className="text-sm">
+          <span className="block text-xs font-semibold text-slate-500 mb-1">When</span>
+          <div className="flex items-center gap-2">
+            <select value={when} onChange={(e) => { setWhen(e.target.value as "now" | "later"); setConfirming(false); }} disabled={busy} className="border border-slate-300 rounded-lg px-3 py-1.5">
+              <option value="now">Now</option>
+              <option value="later">Schedule</option>
+            </select>
+            {when === "later" && <input type="datetime-local" value={at} onChange={(e) => { setAt(e.target.value); setConfirming(false); }} disabled={busy} className="border border-slate-300 rounded-lg px-2 py-1" />}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        {QUICK_PLATFORMS.map((p) => (
+          <span key={p} className={`rounded-full px-2.5 py-1 font-semibold ${send.includes(p) ? "bg-[#1A3A5C] text-white" : "bg-slate-100 text-slate-400 line-through"}`}>{PLATFORM_LABEL[p]}</span>
+        ))}
+        {skipped.length > 0 && <span className="text-slate-500">{skipped.map((p) => PLATFORM_LABEL[p]).join(", ")} not connected, so skipped.</span>}
+      </div>
+      {pick && <p className="mt-2 text-xs text-slate-500">Will use <strong>{pick.video.rawName}</strong>: {REASON_TEXT[pick.reason]}.{pick.video.series ? " It's a 2-part series: Part 2 goes out the next day." : ""}</p>}
+      {laterProblem && <p className="mt-1 text-xs text-amber-700">{laterProblem}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!confirming ? (
+          <button type="button" disabled={!canSend} onClick={() => setConfirming(true)} className="rounded-lg bg-[#1A3A5C] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            {when === "now" ? `Post to ${send.length} platforms now` : `Schedule on ${send.length} platforms`}
+          </button>
+        ) : (
+          <>
+            <span className="text-sm font-medium text-slate-700">{when === "now" ? `Publish "${pick?.video.rawName}" to ${send.map((p) => PLATFORM_LABEL[p]).join(", ")} right now?` : `Schedule it on ${send.length} platforms for ${new Date(at).toLocaleString()}?`}</span>
+            <button type="button" disabled={busy} onClick={go} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Working…" : "Yes, go"}</button>
+            <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button>
+          </>
+        )}
+      </div>
+
+      {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+      {result && (
+        <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+          <p className="font-medium text-[#1A3A5C]">{result.immediate ? "Sent" : "Scheduled"}: {result.video.name}{result.part2Scheduled ? " (Part 2 scheduled for the next day)" : ""}</p>
+          <ul className="mt-1 space-y-0.5">
+            {result.results.map((r) => (
+              <li key={r.platform} className={r.status === "failed" ? "text-red-700" : "text-slate-700"}>
+                {PLATFORM_LABEL[r.platform]}: {r.status === "posted" ? "posted" : r.status === "scheduled" ? `scheduled for ${new Date(result.at).toLocaleString()}` : `failed: ${r.error ?? "unknown error"}`}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-slate-500">They&apos;re on the <a href="/admin/social?tab=calendar" className="underline">Calendar</a> and in Content.{result.results.some((r) => r.status === "failed") ? " A failed one can be retried from Content with Post now." : ""}</p>
         </div>
       )}
     </div>
