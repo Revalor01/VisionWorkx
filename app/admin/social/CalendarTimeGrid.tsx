@@ -66,28 +66,28 @@ export default function CalendarTimeGrid({
 
   return (
     <div className="rounded-lg border border-[#B8860B] overflow-hidden">
-      <div className="grid border-b border-[#B8860B]/50 bg-slate-50" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }}>
-        <div />
-        {days.map((d) => {
-          const isToday = dayKey(d) === todayKey;
-          return (
-            <div key={dayKey(d)} className={`px-2 py-1.5 text-center border-l border-[#B8860B]/30 ${isToday ? "bg-sky-50" : ""}`}>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
-              <div className={`text-sm font-semibold ${isToday ? "text-sky-600" : "text-slate-700"}`}>{d.getDate()}</div>
-            </div>
-          );
-        })}
-      </div>
       <div ref={scroller} className="max-h-[640px] overflow-y-auto">
+        <div className="grid border-b border-[#B8860B]/50 bg-slate-50 sticky top-0 z-10" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }}>
+          <div />
+          {days.map((d) => {
+            const isToday = dayKey(d) === todayKey;
+            return (
+              <div key={dayKey(d)} className={`px-2 py-1.5 text-center border-l border-slate-200 ${isToday ? "bg-sky-50" : ""}`}>
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
+                <div className={`text-sm font-semibold ${isToday ? "text-sky-600" : "text-slate-700"}`}>{d.getDate()}</div>
+              </div>
+            );
+          })}
+        </div>
         {Array.from({ length: 24 }, (_, h) => (
           <div key={h} className="grid" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))`, minHeight: 56 }}>
-            <div className="text-[10px] text-slate-400 text-right pr-2 pt-1 border-t border-slate-100">{hourName(h)}</div>
+            <div className="text-[10px] text-slate-400 text-right pr-2 pt-1 border-t border-slate-200">{hourName(h)}</div>
             {days.map((d) => {
               const list = cell.get(`${dayKey(d)}|${h}`) ?? [];
               return (
                 <div
                   key={dayKey(d)}
-                  className={`border-t border-l border-slate-100 p-0.5 space-y-0.5 ${dayKey(d) === todayKey ? "bg-sky-50/40" : ""}`}
+                  className={`border-t border-l border-slate-200 p-0.5 space-y-0.5 ${dayKey(d) === todayKey ? "bg-sky-50/40" : ""}`}
                   onDragOver={onReschedule ? (e) => e.preventDefault() : undefined}
                   onDrop={
                     onReschedule
