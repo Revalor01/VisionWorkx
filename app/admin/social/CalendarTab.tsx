@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import type { LinkedInPost, SocialBrand, SocialContent, SocialPlatform } from "@/lib/database.types";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon } from "./PlatformIcons";
 import { calendarStatus } from "@/lib/social/calendarStatus";
+import { rangeLabel, startOfDay, stepFocus, viewDays, type CalendarView } from "@/lib/social/calendarViews";
+import CalendarTimeGrid from "./CalendarTimeGrid";
 
 // video_jobs belongs to the separate revalor-video repo and isn't in this
 // repo's generated Database types (see page.tsx) - defined by hand here to
@@ -151,6 +153,9 @@ export default function CalendarTab({
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [view, setView] = useState<CalendarView>("month");
+  // The day the week and day views are centred on.
+  const [focusDay, setFocusDay] = useState(() => startOfDay(new Date()));
   const [moveError, setMoveError] = useState("");
   const [activeKinds, setActiveKinds] = useState<Set<ActivityKind>>(
     () => new Set<ActivityKind>(["social", "renaissance", "linkedin", "video", "blog", "campaign"])
@@ -281,11 +286,55 @@ export default function CalendarTab({
     const counts: Record<ActivityKind, number> = { social: 0, renaissance: 0, linkedin: 0, video: 0, blog: 0, campaign: 0 };
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
+    const shown = view === "month" ? null : new Set(viewDays(view, focusDay).map(dayKey));
     for (const e of filteredEvents) {
-      if (e.date.getFullYear() === year && e.date.getMonth() === month) counts[e.kind]++;
+      const inRange = shown ? shown.has(dayKey(e.date)) : e.date.getFullYear() === year && e.date.getMonth() === month;
+      if (inRange) counts[e.kind]++;
     }
     return counts;
-  }, [filteredEvents, calendarMonth]);
+  }, [filteredEvents, calendarMonth, view, focusDay]);
+
+  const timeDays = useMemo(() => (view === "month" ? [] : viewDays(view, focusDay)), [view, focusDay]);
+  const timeEvents = useMemo(() => {
+    const shown = new Set(timeDays.map(dayKey));
+    return filteredEvents
+      .filter((e) => shown.has(dayKey(e.date)))
+      .map((e) => ({
+        id: e.id,
+        date: e.date,
+        title: e.title,
+        subtitle: e.subtitle,
+        status: e.status,
+        dot: KIND_DOT[e.kind],
+        platformLabel: e.platform ? PLATFORM_LABEL[e.platform] : undefined,
+        icon: e.platform ? <PlatformIcon platform={e.platform} uid={`tg-${e.id}`} /> : undefined,
+        href: e.href,
+        movableId: e.movableId,
+      }));
+  }, [filteredEvents, timeDays]);
+
+  function changeView(next: CalendarView) {
+    if (next !== "month") {
+      // Open on the selected day, else today if it is in the month on screen, else the 1st of it.
+      const today = startOfDay(new Date());
+      const inMonth = today.getFullYear() === calendarMonth.getFullYear() && today.getMonth() === calendarMonth.getMonth();
+      setFocusDay(selectedDay ? parseDayKey(selectedDay) : view === "month" ? (inMonth ? today : calendarMonth) : focusDay);
+    } else {
+      setCalendarMonth(new Date(focusDay.getFullYear(), focusDay.getMonth(), 1));
+    }
+    setView(next);
+  }
+
+  function step(dir: 1 | -1) {
+    if (view === "month") setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + dir, 1));
+    else setFocusDay((f) => stepFocus(view, f, dir));
+  }
+
+  function goToday() {
+    const today = startOfDay(new Date());
+    setFocusDay(today);
+    setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+  }
 
   return (
     <section className="rounded-xl border-2 border-[#B8860B] bg-white p-4">
@@ -307,27 +356,32 @@ export default function CalendarTab({
         </div>
       </div>
 
-      <div className="flex items-center justify-between mb-3">
-        <button
-          onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
-          className="text-sm text-slate-500 hover:text-[#1A3A5C] px-2"
-        >
-          ← Prev
-        </button>
-        <p className="text-sm font-semibold text-[#1A3A5C]">
-          {calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-        </p>
-        <button
-          onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
-          className="text-sm text-slate-500 hover:text-[#1A3A5C] px-2"
-        >
-          Next →
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex gap-1 bg-white border border-[#B8860B] rounded-lg p-1">
+          {(["month", "week", "day"] as CalendarView[]).map((v) => (
+            <button
+              key={v}
+              onClick={() => changeView(v)}
+              className={`px-3 py-1 rounded-md text-sm font-medium capitalize transition-colors ${view === v ? "bg-[#1A3A5C] text-white" : "text-slate-500 hover:bg-slate-100"}`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => step(-1)} className="text-sm text-slate-500 hover:text-[#1A3A5C] px-2">← Prev</button>
+          <p className="text-sm font-semibold text-[#1A3A5C] min-w-48 text-center">
+            {view === "month" ? calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : rangeLabel(view, timeDays)}
+          </p>
+          <button onClick={() => step(1)} className="text-sm text-slate-500 hover:text-[#1A3A5C] px-2">Next →</button>
+        </div>
+        <button onClick={goToday} className="text-sm text-[#1A3A5C] border border-[#B8860B] rounded-lg px-3 py-1 hover:bg-slate-50">Today</button>
       </div>
 
       {moveError && <p className="text-sm text-red-600 mb-2">{moveError}</p>}
-      {onReschedule && <p className="text-[11px] text-slate-400 mb-2">Drag a post that hasn&apos;t gone out yet to another day to move it. Campaign posts are managed in Renaissance.</p>}
-      <div className="grid grid-cols-7 gap-1 mb-4 rounded-lg border border-[#B8860B] p-2">
+      {onReschedule && <p className="text-[11px] text-slate-400 mb-2">Drag a post that hasn&apos;t gone out yet to {view === "month" ? "another day" : "another time slot"} to move it. Campaign posts are managed in Renaissance.</p>}
+      {view !== "month" && <CalendarTimeGrid days={timeDays} events={timeEvents} onReschedule={onReschedule} onError={setMoveError} />}
+      {view === "month" && <div className="grid grid-cols-7 gap-1 mb-4 rounded-lg border border-[#B8860B] p-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d} className="text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400 py-1">
             {d}
@@ -394,9 +448,9 @@ export default function CalendarTab({
             </div>
           );
         })}
-      </div>
+      </div>}
 
-      {selectedDay && (
+      {view === "month" && selectedDay && (
         <div className="rounded-lg border border-[#B8860B] p-3">
           <p className="text-sm font-semibold text-[#1A3A5C] mb-3">
             {parseDayKey(selectedDay).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
