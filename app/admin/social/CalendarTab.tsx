@@ -76,15 +76,6 @@ const KIND_DOT: Record<ActivityKind, string> = {
   campaign: "bg-amber-400",
 };
 
-const KIND_BADGE: Record<ActivityKind, string> = {
-  social: "bg-sky-100 text-sky-700",
-  renaissance: "bg-purple-100 text-purple-800",
-  linkedin: "bg-blue-100 text-blue-800",
-  video: "bg-violet-100 text-violet-700",
-  blog: "bg-green-100 text-green-700",
-  campaign: "bg-amber-100 text-amber-700",
-};
-
 const LINKEDIN_PRODUCT_LABEL: Record<string, string> = {
   visionworkx: "VisionWorkx Modules",
   proactive: "Proactive",
@@ -116,13 +107,6 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// new Date("YYYY-MM-DD") parses as UTC midnight, which can render as the
-// previous day in timezones behind UTC - build the Date from local parts.
-function parseDayKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n)}…` : s;
 }
@@ -152,7 +136,6 @@ export default function CalendarTab({
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [view, setView] = useState<CalendarView>("month");
   // The day the week and day views are centred on.
   const [focusDay, setFocusDay] = useState(() => startOfDay(new Date()));
@@ -278,10 +261,6 @@ export default function CalendarTab({
   }, [calendarMonth]);
 
   const todayKey = dayKey(new Date());
-  const selectedDayEvents = (selectedDay ? eventsByDay.get(selectedDay) ?? [] : []).sort(
-    (a, b) => a.date.getTime() - b.date.getTime()
-  );
-
   const monthCounts = useMemo(() => {
     const counts: Record<ActivityKind, number> = { social: 0, renaissance: 0, linkedin: 0, video: 0, blog: 0, campaign: 0 };
     const year = calendarMonth.getFullYear();
@@ -315,14 +294,20 @@ export default function CalendarTab({
 
   function changeView(next: CalendarView) {
     if (next !== "month") {
-      // Open on the selected day, else today if it is in the month on screen, else the 1st of it.
+      // Open on today if it is in the month on screen, else the 1st of it.
       const today = startOfDay(new Date());
       const inMonth = today.getFullYear() === calendarMonth.getFullYear() && today.getMonth() === calendarMonth.getMonth();
-      setFocusDay(selectedDay ? parseDayKey(selectedDay) : view === "month" ? (inMonth ? today : calendarMonth) : focusDay);
+      setFocusDay(view === "month" ? (inMonth ? today : calendarMonth) : focusDay);
     } else {
       setCalendarMonth(new Date(focusDay.getFullYear(), focusDay.getMonth(), 1));
     }
     setView(next);
+  }
+
+  // Clicking a day (in the month grid or a week column header) opens that day.
+  function openDay(date: Date) {
+    setFocusDay(startOfDay(date));
+    setView("day");
   }
 
   function step(dir: 1 | -1) {
@@ -380,7 +365,7 @@ export default function CalendarTab({
 
       {moveError && <p className="text-sm text-red-600 mb-2">{moveError}</p>}
       {onReschedule && <p className="text-[11px] text-slate-400 mb-2">Drag a post that hasn&apos;t gone out yet to {view === "month" ? "another day" : "another time slot"} to move it. Campaign posts are managed in Renaissance.</p>}
-      {view !== "month" && <CalendarTimeGrid days={timeDays} events={timeEvents} onReschedule={onReschedule} onError={setMoveError} />}
+      {view !== "month" && <CalendarTimeGrid days={timeDays} events={timeEvents} onReschedule={onReschedule} onError={setMoveError} onOpenDay={view === "week" ? openDay : undefined} />}
       {view === "month" && <div className="grid grid-cols-7 gap-1 mb-4 rounded-lg border border-[#B8860B] p-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d} className="text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400 py-1">
@@ -392,19 +377,19 @@ export default function CalendarTab({
           const key = dayKey(date);
           const dayEvents = eventsByDay.get(key) ?? [];
           const isToday = key === todayKey;
-          const isSelected = key === selectedDay;
           return (
             <div
               key={i}
               role="button"
               tabIndex={0}
-              onClick={() => setSelectedDay(key === selectedDay ? null : key)}
+              onClick={() => openDay(date)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setSelectedDay(key === selectedDay ? null : key);
+                  openDay(date);
                 }
               }}
+              title="Open this day"
               onDragOver={onReschedule ? (e) => e.preventDefault() : undefined}
               onDrop={
                 onReschedule
@@ -421,11 +406,9 @@ export default function CalendarTab({
                   : undefined
               }
               className={`cursor-pointer min-h-[84px] rounded-lg border p-1.5 text-left align-top transition-colors ${
-                isSelected
-                  ? "border-purple-500 bg-purple-50"
-                  : isToday
-                    ? "border-2 border-[#B8860B] bg-sky-50"
-                    : "border-[#B8860B]/50 bg-white hover:border-[#B8860B]"
+                isToday
+                  ? "border-2 border-[#B8860B] bg-sky-50"
+                  : "border-[#B8860B]/50 bg-white hover:border-[#B8860B]"
               }`}
             >
               <span className={`text-xs ${isToday ? "text-sky-600 font-semibold" : "text-slate-500"}`}>
@@ -449,47 +432,6 @@ export default function CalendarTab({
           );
         })}
       </div>}
-
-      {view === "month" && selectedDay && (
-        <div className="rounded-lg border border-[#B8860B] p-3">
-          <p className="text-sm font-semibold text-[#1A3A5C] mb-3">
-            {parseDayKey(selectedDay).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-            {selectedDayEvents.length === 0 && <span className="text-slate-400 font-normal"> — nothing that day</span>}
-          </p>
-          <div className="space-y-2">
-            {selectedDayEvents.map((e) => (
-              <div key={e.id} className="bg-white border border-[#B8860B] rounded-lg p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${KIND_BADGE[e.kind]}`}>
-                      {KIND_LABEL[e.kind]}
-                    </span>
-                    {e.platform && (
-                      <span className="flex items-center gap-1 text-xs font-medium text-slate-600">
-                        <span className="w-4 h-4 shrink-0 [&_svg]:w-4 [&_svg]:h-4">
-                          <PlatformIcon platform={e.platform} uid={e.id} />
-                        </span>
-                        {PLATFORM_LABEL[e.platform]}
-                      </span>
-                    )}
-                    <span className="text-xs text-slate-400">{e.subtitle}</span>
-                  </div>
-                  <p className="text-sm text-slate-700 truncate" title={e.title}>
-                    {e.href ? (
-                      <a href={e.href} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                        {e.title}
-                      </a>
-                    ) : (
-                      e.title
-                    )}
-                  </p>
-                </div>
-                <span className="text-xs text-slate-500 capitalize whitespace-nowrap">{e.status.replace(/_/g, " ")}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

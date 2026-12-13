@@ -37,11 +37,14 @@ export default function CalendarTimeGrid({
   events,
   onReschedule,
   onError,
+  onOpenDay,
 }: {
   days: Date[];
   events: GridEvent[];
   onReschedule?: (id: string, scheduledAt: string) => Promise<void>;
   onError: (message: string) => void;
+  /** Week view: clicking a day's header opens that day. */
+  onOpenDay?: (day: Date) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const todayKey = dayKey(new Date());
@@ -72,7 +75,15 @@ export default function CalendarTimeGrid({
           {days.map((d) => {
             const isToday = dayKey(d) === todayKey;
             return (
-              <div key={dayKey(d)} className={`px-2 py-1.5 text-center border-l border-slate-200 ${isToday ? "bg-sky-50" : ""}`}>
+              <div
+                key={dayKey(d)}
+                role={onOpenDay ? "button" : undefined}
+                tabIndex={onOpenDay ? 0 : undefined}
+                title={onOpenDay ? "Open this day" : undefined}
+                onClick={onOpenDay ? () => onOpenDay(d) : undefined}
+                onKeyDown={onOpenDay ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenDay(d); } } : undefined}
+                className={`px-2 py-1.5 text-center border-l border-slate-200 ${isToday ? "bg-sky-50" : ""} ${onOpenDay ? "cursor-pointer hover:bg-sky-100" : ""}`}
+              >
                 <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
                 <div className={`text-sm font-semibold ${isToday ? "text-sky-600" : "text-slate-700"}`}>{d.getDate()}</div>
               </div>
