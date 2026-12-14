@@ -47,13 +47,15 @@ export async function GET(req: NextRequest) {
     (list, i) => list.map((p) => ({ ...p, brandId: brandIds[i] }))
   );
 
+  // Reach-based rates (Instagram) only for the headline average; TikTok/YouTube rates are per views, shown per platform.
   const engRates = posts
+    .filter((p) => !p.rateOnViews)
     .map((p) => p.engagementRate)
     .filter((x): x is number => x != null);
 
   // Facebook's own numbers (reach, likes…) — empty for Pages under ~100 followers.
   const hasNative = (p: PostPerformance) =>
-    p.reach != null || p.impressions != null || p.likes != null || p.comments != null || p.shares != null || p.engagementRate != null;
+    p.reach != null || p.impressions != null || p.views != null || p.likes != null || p.comments != null || p.shares != null || p.engagementRate != null;
 
   const summary = {
     postCount: posts.length,
@@ -62,6 +64,7 @@ export async function GET(req: NextRequest) {
     nativeMetricsAvailable: posts.some(hasNative),
     totalReach: num(posts.map((p) => p.reach)),
     totalImpressions: num(posts.map((p) => p.impressions)),
+    totalViews: num(posts.map((p) => p.views)),
     totalEngagements: num(posts.map(rawEngagements)),
     totalTrackedClicks: num(posts.map((p) => p.trackedClicks)),
     totalNativeLinkClicks: num(posts.map((p) => p.linkClicks)),
@@ -109,6 +112,8 @@ export async function GET(req: NextRequest) {
       platform,
       postCount: ps.length,
       totalReach: num(ps.map((p) => p.reach)),
+      totalViews: num(ps.map((p) => p.views)),
+      postsWithViews: ps.filter((p) => p.views != null).length,
       totalEngagements: num(ps.map(rawEngagements)),
       totalTrackedClicks: num(ps.map((p) => p.trackedClicks)),
       avgEngagementRate: avg(
@@ -124,8 +129,9 @@ export async function GET(req: NextRequest) {
     return {
       hour,
       postCount: ps.length,
+      // Reach-based rates only, so TikTok/YouTube (per views) don't skew the hour chart.
       avgEngagementRate: avg(
-        ps.map((p) => p.engagementRate).filter((x): x is number => x != null)
+        ps.filter((p) => !p.rateOnViews).map((p) => p.engagementRate).filter((x): x is number => x != null)
       ),
     };
   }).filter((x) => x.postCount > 0);
@@ -204,6 +210,8 @@ export async function GET(req: NextRequest) {
         platform: `LinkedIn · ${a.label}`,
         postCount: liList.length,
         totalReach: 0,
+        totalViews: 0,
+        postsWithViews: 0,
         totalEngagements: 0,
         totalTrackedClicks: a.clicks,
         avgEngagementRate: null,

@@ -18,7 +18,9 @@ interface PostRow {
   likes: number | null;
   comments: number | null;
   shares: number | null;
+  views: number | null;
   engagementRate: number | null;
+  rateOnViews: boolean;
   trackedClicks: number | null;
   linkClicks: number | null;
 }
@@ -33,6 +35,7 @@ interface PerfData {
     postsWithMetrics: number;
     totalReach: number;
     totalImpressions: number;
+    totalViews: number;
     totalEngagements: number;
     totalTrackedClicks: number;
     totalNativeLinkClicks: number;
@@ -47,6 +50,8 @@ interface PerfData {
     platform: string;
     postCount: number;
     totalReach: number;
+    totalViews: number;
+    postsWithViews: number;
     totalEngagements: number;
     totalTrackedClicks: number;
     avgEngagementRate: number | null;
@@ -66,8 +71,9 @@ const fmt = (n: number | null | undefined) =>
 const pct = (x: number | null | undefined) =>
   x == null ? "—" : `${(x * 100).toFixed(1)}%`;
 
-// TikTok and YouTube post through SocialAPI.ai, which doesn't return reach or engagement, so only posts and tracked-link clicks are real for them.
-const NO_NATIVE_STATS = ["tiktok", "youtube"];
+// TikTok and YouTube post through SocialAPI.ai: it gives views, likes and comments (plus shares on TikTok) but no reach, so Reach shows a dash for them and their rate is engagements ÷ views.
+const NO_REACH = ["tiktok", "youtube"];
+const isVideoPlatform = (p: string) => NO_REACH.includes(p);
 
 function platformIcon(p: string) {
   if (p === "facebook") return <FacebookIcon />;
@@ -167,12 +173,13 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
       {data && (() => { const native = data.summary.nativeMetricsAvailable; return (
         <>
           {/* summary cards */}
-          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 ${native ? "lg:grid-cols-6" : "lg:grid-cols-4"}`}>
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 ${native ? "lg:grid-cols-7" : "lg:grid-cols-4"}`}>
             {(native
               ? [
                   { label: "Posts", value: String(data.summary.postCount) },
                   { label: "With platform stats", value: `${data.summary.postsWithMetrics}/${data.summary.postCount}` },
                   { label: "Total reach", value: fmt(data.summary.totalReach) },
+                  { label: "Video views", value: fmt(data.summary.totalViews) },
                   { label: "Engagements", value: fmt(data.summary.totalEngagements) },
                   { label: "Avg eng. rate", value: pct(data.summary.avgEngagementRate) },
                   { label: "Link clicks (tracked)", value: fmt(data.summary.totalTrackedClicks) },
@@ -363,6 +370,7 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                     <th className="font-medium pb-1">Platform</th>
                     <th className="font-medium pb-1 text-right">Posts</th>
                     {native && <th className="font-medium pb-1 text-right">Reach</th>}
+                    {native && <th className="font-medium pb-1 text-right">Views</th>}
                     {native && <th className="font-medium pb-1 text-right">Eng.</th>}
                     {native && <th className="font-medium pb-1 text-right">Rate</th>}
                     <th className="font-medium pb-1 text-right">Clicks</th>
@@ -376,22 +384,23 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                         {p.platform}
                       </td>
                       <td className="py-1.5 text-right">{p.postCount}</td>
-                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : fmt(p.totalReach)}</td>}
-                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : fmt(p.totalEngagements)}</td>}
-                      {native && <td className="py-1.5 text-right">{NO_NATIVE_STATS.includes(p.platform) ? "—" : pct(p.avgEngagementRate)}</td>}
+                      {native && <td className="py-1.5 text-right">{isVideoPlatform(p.platform) ? "—" : fmt(p.totalReach)}</td>}
+                      {native && <td className="py-1.5 text-right">{isVideoPlatform(p.platform) ? (p.postsWithViews ? fmt(p.totalViews) : "—") : "—"}</td>}
+                      {native && <td className="py-1.5 text-right">{isVideoPlatform(p.platform) && !p.postsWithViews ? "—" : fmt(p.totalEngagements)}</td>}
+                      {native && <td className="py-1.5 text-right" title={isVideoPlatform(p.platform) ? "Engagements ÷ views" : "Engagements ÷ reach"}>{pct(p.avgEngagementRate)}</td>}
                       <td className="py-1.5 text-right">{fmt(p.totalTrackedClicks)}</td>
                     </tr>
                   ))}
                   {data.byPlatform.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-3 text-center text-slate-400">
+                      <td colSpan={7} className="py-3 text-center text-slate-400">
                         No posts.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
-              <p className="mt-2 text-[11px] text-slate-400">TikTok and YouTube don&apos;t share reach or engagement with us, so for them posts and tracked link clicks are the real numbers. Instagram and TikTok captions can&apos;t hold a clickable link, so their clicks stay at 0.</p>
+              <p className="mt-2 text-[11px] text-slate-400">TikTok and YouTube report views, likes and comments (shares on TikTok only), no reach, so their rate is engagements ÷ views, not ÷ reach like Instagram. TikTok counts arrive 24–48h late and cover only the account&apos;s 20 most recent posts, so new posts show a dash at first. Instagram and TikTok captions can&apos;t hold a clickable link, so their clicks stay at 0.</p>
             </div>
 
             {/* best posting hours — needs engagement rates, so only once Facebook shares stats */}
@@ -446,6 +455,7 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                   <th className="font-medium pb-2">Posted</th>
                   <th className="font-medium pb-2">Hook / caption</th>
                   {native && <th className="font-medium pb-2 text-right">Reach</th>}
+                  {native && <th className="font-medium pb-2 text-right">Views</th>}
                   {native && <th className="font-medium pb-2 text-right">Eng.</th>}
                   {native && <th className="font-medium pb-2 text-right">Rate</th>}
                   <th className="font-medium pb-2 text-right">Clicks</th>
@@ -482,8 +492,9 @@ export default function PerformanceTab({ brands }: { brands: SocialBrand[] }) {
                       </span>
                     </td>
                     {native && <td className="py-2 text-right tabular-nums">{fmt(p.reach)}</td>}
-                    {native && <td className="py-2 text-right tabular-nums">{fmt(engOf(p))}</td>}
-                    {native && <td className="py-2 text-right tabular-nums">{pct(p.engagementRate)}</td>}
+                    {native && <td className="py-2 text-right tabular-nums">{fmt(p.views)}</td>}
+                    {native && <td className="py-2 text-right tabular-nums">{p.likes == null && p.comments == null && p.shares == null ? "—" : fmt(engOf(p))}</td>}
+                    {native && <td className="py-2 text-right tabular-nums" title={p.rateOnViews ? "Engagements ÷ views" : "Engagements ÷ reach"}>{pct(p.engagementRate)}</td>}
                     <td className="py-2 text-right tabular-nums">
                       {fmt(p.trackedClicks)}
                       {p.linkClicks != null && (

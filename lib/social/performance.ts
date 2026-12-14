@@ -14,7 +14,11 @@ export interface PostPerformance {
   likes: number | null;
   comments: number | null;
   shares: number | null;
+  /** TikTok/YouTube video views (null for Facebook/Instagram posts we have no view count for). */
+  views: number | null;
   engagementRate: number | null;
+  /** True when engagementRate is engagements ÷ views (TikTok/YouTube), not ÷ reach (Instagram). */
+  rateOnViews: boolean;
   trackedClicks: number | null;
   linkClicks: number | null;
 }
@@ -53,7 +57,7 @@ export async function getBrandPostPerformance(
   const { data: metrics } = await service
     .from("social_content_metrics")
     .select(
-      "social_content_id, reach, impressions, likes, comments, shares, engagement_rate, tracked_clicks, link_clicks, captured_on"
+      "social_content_id, reach, impressions, likes, comments, shares, video_views, source, engagement_rate, tracked_clicks, link_clicks, captured_on"
     )
     .in(
       "social_content_id",
@@ -81,7 +85,9 @@ export async function getBrandPostPerformance(
       likes: m?.likes ?? null,
       comments: m?.comments ?? null,
       shares: m?.shares ?? null,
+      views: p.platform === "tiktok" || p.platform === "youtube" ? (m?.video_views ?? null) : null,
       engagementRate: m?.engagement_rate ?? null,
+      rateOnViews: m?.source === "socialapi",
       trackedClicks: m?.tracked_clicks ?? null,
       linkClicks: m?.link_clicks ?? null,
     };

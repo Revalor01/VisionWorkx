@@ -9,6 +9,7 @@
 // signature/reply functions near the bottom of this file.
 
 import crypto from "crypto";
+import { chunk, type RawItem } from "./videoMetrics";
 
 const API_BASE = "https://api.social-api.ai/v1";
 const SOCIALAPI_KEY = process.env.SOCIALAPI_API_KEY!;
@@ -263,6 +264,33 @@ export async function publishYouTubePost(params: {
 
   const target = await pollPostUntilTerminal(created.id, created, "YouTube");
   return { postId: target.platform_post_id!, permalink: target.permalink ?? null };
+}
+
+// ── Live post metrics (TikTok / YouTube analytics) ──────────────────────
+
+/**
+ * GET /v1/posts/metrics — current figures for published posts, up to 20 ids per call, no credits.
+ * Ids can be SocialAPI post ids or the platform's own post id (what we store in
+ * social_content.platform_post_id). Items come back in the order asked. A call that fails
+ * is reported in `errors` and its posts are simply missing from `items`, so one bad batch
+ * never blocks the rest.
+ */
+export async function getPostsMetrics(platformPostIds: string[]): Promise<{ items: Map<string, RawItem>; errors: string[] }> {
+  const items = new Map<string, RawItem>();
+  const errors: string[] = [];
+  const ids = [...new Set(platformPostIds.filter((id) => id && id.length <= 100))];
+  for (const group of chunk(ids, 20)) {
+    try {
+      const body = await apiFetch(`/posts/metrics?post_ids=${encodeURIComponent(group.join(","))}`);
+      const list = (Array.isArray(body) ? body : (body?.data ?? [])) as RawItem[];
+      group.forEach((id, i) => {
+        if (list[i]) items.set(id, list[i]);
+      });
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message.slice(0, 300) : "metrics call failed");
+    }
+  }
+  return { items, errors };
 }
 
 // ── Inbox / DM webhook (app/api/webhooks/socialapi) ─────────────────────
