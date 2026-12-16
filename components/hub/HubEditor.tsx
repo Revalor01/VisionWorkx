@@ -265,10 +265,9 @@ function ProfileTab({ d, setProfile, update, categories }: { d: HubDraft; setPro
         <Field id="p-about" text="About">
           <textarea id="p-about" rows={6} className={input} value={p.about} onChange={(e) => setProfile("about", e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={p.veteran_owned} onChange={(e) => setProfile("veteran_owned", e.target.checked)} />
-          Veteran-owned business
-        </label>
+        <p className="text-sm text-gray-600">
+          {p.veteran_owned ? "★ Shown as veteran-owned." : "Veteran-owned?"} Revalor verifies this badge — contact us to add or change it.
+        </p>
         <div>
           <p className={label}>Categories <span className="font-normal text-gray-500">(up to {MAX_CATEGORIES}; the first is your main one)</span></p>
           <div className="mt-2 flex flex-wrap gap-2">

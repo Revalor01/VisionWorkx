@@ -52,7 +52,7 @@ export async function loadEditorState(workspaceId: string): Promise<EditorState 
     mediaPrefix: mediaPrefix(process.env.NEXT_PUBLIC_MODULES_SUPABASE_URL ?? process.env.MODULES_SUPABASE_URL ?? ""),
     publishedImages: new Set(draftImages(live)),
     categorySlugs: new Set((cats.data ?? []).map((c) => c.slug)),
-    current: { template_key: tk, theme: live.theme },
+    current: { template_key: tk, theme: live.theme, veteran_owned: live.profile.veteran_owned },
   };
   return {
     slug: l.slug,

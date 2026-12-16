@@ -3,6 +3,7 @@
 -- Safe to re-run. Rollback (needs the owner's OK; the bucket must be emptied first):
 --   drop function if exists public.vw_hub_publish(uuid, jsonb);
 --   drop table if exists public.vw_hub_drafts;
+--   drop table if exists public.vw_hub_upload_links;
 --   delete from storage.buckets where id = 'vw-hub-media';
 --
 -- Access (plain English):
@@ -13,6 +14,8 @@
 --     (they appear on public pages), but there are NO storage policies, so no browser can
 --     list, upload or delete. The server hands an owner a one-time upload link for a path
 --     inside their own folder (<workspace id>/...). jpg/png/webp only, 5 MB max.
+--   * vw_hub_upload_links — one row per photo upload link handed out, so the server can
+--     cap uploads per business per day. RLS ON, NO policies: server only.
 --   * vw_hub_publish() — copies a checked draft into the live listing, its sections and
 --     categories in one step (all or nothing). Only the server (service role) may run it.
 
@@ -24,6 +27,15 @@ create table if not exists public.vw_hub_drafts (
 );
 alter table public.vw_hub_drafts enable row level security;
 revoke all on public.vw_hub_drafts from anon, authenticated;
+
+create table if not exists public.vw_hub_upload_links (
+  id           bigint generated always as identity primary key,
+  workspace_id uuid not null references public.vw_hub_listings(workspace_id) on delete cascade,
+  created_at   timestamptz not null default now()
+);
+create index if not exists vw_hub_upload_links_ws_idx on public.vw_hub_upload_links (workspace_id, created_at);
+alter table public.vw_hub_upload_links enable row level security;
+revoke all on public.vw_hub_upload_links from anon, authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('vw-hub-media', 'vw-hub-media', true, 5242880, array['image/jpeg','image/png','image/webp'])

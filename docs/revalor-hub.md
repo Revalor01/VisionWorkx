@@ -57,7 +57,8 @@ site is live). Only the server (service role) writes.
   address or placements.
 - Photos: `POST /api/workspace/<slug>/hub/upload` returns a one-time signed upload link to
   `vw-hub-media/<workspace id>/<uuid>.<ext>` (public bucket, no storage policies, jpg/png/webp ≤ 5 MB, 200
-  files per workspace). Publish/discard delete unused photos older than 30 minutes.
+  files and 100 upload links per workspace per day, logged in `vw_hub_upload_links`). Publish/discard delete unused photos older than 30 minutes.
+- The veteran-owned badge is NOT owner-editable: Revalor verifies it.
 
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |

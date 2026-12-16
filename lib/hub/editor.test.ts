@@ -12,7 +12,7 @@ const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   mediaPrefix: PREFIX,
   publishedImages: new Set(["https://cdn.example.com/old.jpg"]),
   categorySlugs: new Set(["plumbing", "hvac", "electrical", "retail"]),
-  current: { template_key: "trades", theme: { preset: "established" } },
+  current: { template_key: "trades", theme: { preset: "established" }, veteran_owned: false },
   ...over,
 });
 const good = () => ({
@@ -35,6 +35,7 @@ describe("validateDraft", () => {
     expect(r.draft.profile.socials).toEqual({ facebook: "https://facebook.com/acme" });
     expect(r.draft.hours).toEqual({ mon: [["08:00", "12:00"], ["13:00", "17:00"]] });
     expect(r.draft.categories).toEqual(["hvac", "plumbing"]);
+    expect(validateDraft({ ...good(), profile: { ...good().profile, veteran_owned: true } }, ctx()).ok && r.draft.profile.veteran_owned).toBe(false);
     expect(r.draft.template_key).toBe("food_retail");
     expect(r.draft.theme).toEqual({ preset: "bistro" });
     expect(r.draft.sections.map((s) => [s.type, s.visible])).toEqual([["services", true], ["gallery", false]]);

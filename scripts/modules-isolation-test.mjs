@@ -213,6 +213,8 @@ try {
   await admin.from("vw_hub_drafts").insert({ workspace_id: wsA.id, data: { profile: { business_name: "Draft" } } });
   const ownDraft = await a.client.from("vw_hub_drafts").select("workspace_id").eq("workspace_id", wsA.id);
   check("owners can't read drafts directly (server routes only)", !!ownDraft.error || (ownDraft.data ?? []).length === 0);
+  const linkRows = await a.client.from("vw_hub_upload_links").select("id");
+  check("owners can't read the upload-link log", !!linkRows.error || (linkRows.data ?? []).length === 0);
   const anonDraft = await hubAnon.from("vw_hub_drafts").select("workspace_id");
   check("public can't read drafts", !!anonDraft.error || (anonDraft.data ?? []).length === 0);
   const memberPublish = await a.client.rpc("vw_hub_publish", { p_workspace: wsA.id, p_data: { profile: { business_name: "Hacked" } } });

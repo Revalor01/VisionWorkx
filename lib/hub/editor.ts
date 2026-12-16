@@ -62,7 +62,7 @@ export interface DraftContext {
   publishedImages: ReadonlySet<string>;
   categorySlugs: ReadonlySet<string>;
   /** Live template/theme — kept as-is for tiers without a microsite. */
-  current: { template_key: TemplateKey; theme: { preset: string } };
+  current: { template_key: TemplateKey; theme: { preset: string }; veteran_owned: boolean };
 }
 
 export type DraftResult = { ok: true; draft: HubDraft } | { ok: false; errors: string[] };
@@ -144,7 +144,8 @@ export function validateDraft(raw: unknown, ctx: DraftContext): DraftResult {
     show_address: p.show_address !== false,
     service_area: service_area.slice(0, 20).map((a) => a.slice(0, 60)),
     socials,
-    veteran_owned: p.veteran_owned === true,
+    // Revalor verifies veteran ownership (it puts a business in the Hub's veteran-owned list), so owners can't change it.
+    veteran_owned: ctx.current.veteran_owned,
     logo_url: image(p.logo_url, "Logo"),
     hero_url: image(p.hero_url, "Main photo"),
   };
