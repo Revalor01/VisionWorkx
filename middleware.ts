@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { allowedFrameDomains } from "@/lib/modules/frameGuard";
 import { frameAncestors } from "@/lib/modules/domains";
+import { HUB_HOST_HEADER, hubRewritePath, isHubHost } from "@/lib/hub/host";
 
 const TRIAL_DAYS = 14;
 
@@ -33,6 +34,9 @@ const MAINTENANCE_BYPASS_PREFIXES = [
   "/api",
   "/m",
   "/b",
+  // Revalor Hub (public directory of client businesses) — client listings
+  // must stay up through a VisionWorkx maintenance window too.
+  "/hub",
   "/embed.js",
   "/google76cb218efc22afc2.html",
   // Tracked short links (/go/<code>) sit in published posts and sent emails
@@ -82,6 +86,23 @@ export async function middleware(req: NextRequest) {
   if (host === SHORT_LINK_HOST && !SHORT_LINK_PATH.test(req.nextUrl.pathname)) {
     // 302, not 308: a permanent redirect would be cached if this host ever serves more.
     return NextResponse.redirect("https://revalorllc.com", 302);
+  }
+
+  // Revalor Hub host: every path is served from the internal /hub pages, so
+  // this host can't reach the app, admin or sign-in pages. No maintenance
+  // gate (client listings stay up) and no session work.
+  if (isHubHost(host)) {
+    const headers = new Headers(req.headers);
+    headers.set(HUB_HOST_HEADER, "1");
+    const url = req.nextUrl.clone();
+    url.pathname = hubRewritePath(req.nextUrl.pathname);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+  // The header is only ever set above; never trust one a visitor sends.
+  if (req.headers.has(HUB_HOST_HEADER) && req.nextUrl.pathname.startsWith("/hub")) {
+    const headers = new Headers(req.headers);
+    headers.delete(HUB_HOST_HEADER);
+    return NextResponse.next({ request: { headers } });
   }
 
   // Module iframes (/m/<publicId>): only the workspace's own domains may frame
