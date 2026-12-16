@@ -30,3 +30,23 @@ describe("short-link host", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 });
+
+describe("Revalor Hub host", () => {
+  it.each([
+    ["/", "/hub"],
+    ["/b/acme", "/hub/b/acme"],
+    ["/admin", "/hub/admin"],
+    ["/login", "/hub/login"],
+    ["/api/admin/modules", "/hub/api/admin/modules"],
+    ["/sitemap.xml", "/hub/sitemap.xml"],
+  ])("serves %s on the Hub host from %s", async (path, internal) => {
+    const res = await middleware(req(`https://hub.revalorllc.com${path}`));
+    expect(res.headers.get("location")).toBeNull();
+    expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe(internal);
+  });
+
+  it("doesn't rewrite on the app's own host", async () => {
+    const res = await middleware(req("https://vision-workx.vercel.app/hub/b/acme"));
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+});

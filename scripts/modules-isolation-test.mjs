@@ -159,6 +159,42 @@ try {
   const second = await admin.from("vw_workspaces").insert({ name: "SS 2", slug: `${tag}-ss2`, self_serve: true, created_by: a.id }).select("id");
   if (second.data?.[0]?.id) created.workspaces.push(second.data[0].id);
   check("one self-serve workspace per user (DB-enforced)", !dupErr && second.error?.code === "23505");
+
+  // ── Revalor Hub (vw_hub_*): public sees only active/visible/live rows ────────
+  const hubAnon = createClient(URL, ANON, opts);
+  const hubIns = await admin.from("vw_hub_listings").insert([
+    { workspace_id: wsA.id, slug: `${tag}-hub-a`, business_name: "Hub A", status: "active" },
+    { workspace_id: wsB.id, slug: `${tag}-hub-b`, business_name: "Hub B", status: "draft" },
+  ]);
+  if (hubIns.error) throw new Error(`hub listings: ${hubIns.error.message}`);
+  await admin.from("vw_hub_sections").insert([
+    { workspace_id: wsA.id, type: "services", content: { items: [{ name: "Shown" }] }, visible: true },
+    { workspace_id: wsA.id, type: "faq", content: {}, visible: false },
+    { workspace_id: wsB.id, type: "services", content: {}, visible: true },
+  ]);
+  const past = new Date(Date.now() - 86400000).toISOString();
+  await admin.from("vw_hub_placements").insert([
+    { workspace_id: wsA.id, type: "featured", ends_at: new Date(Date.now() + 86400000).toISOString() },
+    { workspace_id: wsA.id, type: "spotlight", starts_at: new Date(Date.now() - 2 * 86400000).toISOString(), ends_at: past },
+  ]);
+  const anonListings = (await hubAnon.from("vw_hub_listings").select("slug").in("workspace_id", [wsA.id, wsB.id])).data ?? [];
+  check("public sees the active Hub listing", anonListings.some((r) => r.slug === `${tag}-hub-a`));
+  check("public can't see a draft Hub listing", !anonListings.some((r) => r.slug === `${tag}-hub-b`));
+  const anonSections = (await hubAnon.from("vw_hub_sections").select("workspace_id, visible").in("workspace_id", [wsA.id, wsB.id])).data ?? [];
+  check("public sees only visible sections of active listings", anonSections.length === 1 && anonSections[0].visible && anonSections[0].workspace_id === wsA.id);
+  const anonPlacements = (await hubAnon.from("vw_hub_placements").select("type").eq("workspace_id", wsA.id)).data ?? [];
+  check("public sees only running placements", anonPlacements.length === 1 && anonPlacements[0].type === "featured");
+  const hubAnonWs = (await hubAnon.from("vw_workspaces").select("id").in("id", [wsA.id, wsB.id])).data ?? [];
+  check("public still can't read workspaces", hubAnonWs.length === 0);
+  const anonWrite = await hubAnon.from("vw_hub_listings").insert({ workspace_id: wsB.id, slug: `${tag}-x`, business_name: "X" });
+  check("public can't create Hub listings", !!anonWrite.error);
+  const bDraft = (await b.client.from("vw_hub_listings").select("slug").eq("workspace_id", wsB.id)).data ?? [];
+  check("member sees own draft Hub listing", bDraft.length === 1);
+  const aDraft = (await a.client.from("vw_hub_listings").select("slug").eq("workspace_id", wsB.id)).data ?? [];
+  check("other workspace can't see that draft", aDraft.length === 0);
+  const ownerEdit = await a.client.from("vw_hub_listings").update({ tier: "pro" }).eq("workspace_id", wsA.id).select("tier");
+  const tierNow = (await admin.from("vw_hub_listings").select("tier").eq("workspace_id", wsA.id).single()).data?.tier;
+  check("owners can't change their Hub tier (Phase 1: server-only writes)", !!ownerEdit.error || tierNow === "listing");
 } catch (err) {
   console.error("ERROR", err?.message ?? err);
   failures++;
