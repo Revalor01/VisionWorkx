@@ -1,0 +1,184 @@
+# Revalor Hub admin API
+
+_For revalor-admin (Anubis, Phase 4). Served by VisionWorkx. Version 1, 2026-12-16._
+
+Server-side routes to manage Revalor Hub businesses ("tenants"): list, create, go live or pause, change plan,
+set the microsite address, manage featured spots, read leads and analytics. Each tenant is a VisionWorkx
+workspace plus its Hub listing in the **visionworkx-modules** database. revalor-admin calls these routes only —
+it never reads the modules database directly.
+
+## Base URL and auth
+
+```
+https://vision-workx.vercel.app/api/admin/hub
+Authorization: Bearer <HUB_ADMIN_SECRET>
+Content-Type: application/json            (POST / PATCH)
+```
+
+- **Server to server only.** Call from revalor-admin's server code (route handlers / server actions), never from
+  the browser. Store the key in revalor-admin's Vercel env as `VISIONWORKX_HUB_ADMIN_SECRET` (same value as
+  `HUB_ADMIN_SECRET` on vision-workx). The key is at least 32 characters; anything else is refused.
+- The Revalor operator signed in to VisionWorkx admin (shared admin SSO cookie) may also call these routes from a
+  browser on the VisionWorkx host. Clients' workspace logins are always refused.
+- Responses are JSON with `Cache-Control: no-store`. Errors are `{ "error": "<plain English>" }` with:
+  `400` bad input · `401` missing/wrong key · `404` no such tenant/placement/category · `409` conflict
+  (slug/subdomain taken, already ended) · `500` server problem · `503` modules database not configured.
+- Tenants are addressed by their **Hub slug** (the `/b/<slug>` in the directory URL), which never changes.
+- Times are ISO 8601 UTC. QA test workspaces are hidden from lists.
+
+## Field reference
+
+| Field | Values |
+|---|---|
+| `tier` | `listing` (Hub profile only) · `microsite` (+ one-page site at `<subdomain>.sites.revalorllc.com`) · `pro` (+ custom domain, Phase 6) |
+| `status` | `draft` (not public; new tenants start here) · `active` (public) · `paused` (hidden immediately) |
+| `template_key` | `trades` · `professional` · `food_retail` |
+| placement `type` | `featured` (Hub home) · `category_top` (top of a category; needs `category_slug`) · `spotlight` |
+| `profile_url` | Directory page, e.g. `https://directory.revalorllc.com/b/joes-plumbing` |
+| `site_url` | Microsite, or `null` when the tier has none or no subdomain is set |
+
+---
+
+## Tenants
+
+### `GET /tenants`
+List tenants, sorted by name. Query (all optional): `status`, `tier`, `q` (name contains, max 100 chars),
+`samples=include|exclude|only` (default `include`; sample listings are Revalor's demos).
+
+```json
+{ "tenants": [ {
+  "workspace_id": "6f1c…", "slug": "harbor-line-plumbing", "business_name": "Harbor Line Plumbing",
+  "tier": "microsite", "status": "active", "subdomain": "test", "custom_domain": null,
+  "template_key": "trades", "theme": { "preset": "established" }, "is_sample": true, "veteran_owned": true,
+  "city": "Dover", "region": "DE", "phone": "(302) 555-0101", "email": null,
+  "created_at": "2026-12-16T…", "updated_at": "2026-12-16T…",
+  "profile_url": "https://directory.revalorllc.com/b/harbor-line-plumbing",
+  "site_url": "https://test.sites.revalorllc.com",
+  "categories": [ { "slug": "plumbing", "name": "Plumbing", "primary": true } ],
+  "owners": [ "owner@example.com" ], "has_draft": false, "leads_30d": 3
+} ] }
+```
+`has_draft` = the owner has unpublished edits. `leads_30d` = form submissions in the last 30 days.
+
+### `GET /tenants/<slug>`
+Everything above plus the full listing (`tagline`, `about`, `website_url`, `street`, `postal_code`,
+`show_address`, `service_area`, `hours`, `socials`, `logo_url`, `hero_url`), `workspace`
+(`slug`, `name`, `plan`, `billing_status` — the VisionWorkx Modules plan, separate from the Hub tier),
+`members` (`[{ email, role }]`), `sections` (`[{ id, type, position, visible, content }]`), `placements`
+(`[{ id, type, category_slug, starts_at, ends_at, live }]`) and `draft_updated_at` (or `null`).
+`street`/`postal_code` are returned even when the business hides its address publicly — don't show them on
+public pages.
+
+### `POST /tenants` → `201`
+Create a tenant. It starts as `status: "draft"` (not public) until you PATCH it to `active`.
+
+```json
+{
+  "business_name": "Joe's Plumbing",          // required, 1–120
+  "slug": "joes-plumbing",                    // optional; made from the name if left out (3–48, a-z 0-9 -)
+  "tier": "microsite",                        // optional, default "listing"
+  "template_key": "trades",                   // optional, default "trades"
+  "city": "Dover", "region": "DE", "phone": "(302) 555-0100", "email": "joe@example.com",   // optional
+  "categories": ["plumbing"],                 // optional, up to 3 category slugs; first = primary
+  "owner_email": "joe@example.com",           // optional: invites them as owner (email from VisionWorkx)
+  "workspace_slug": "joes-workspace"          // optional: attach to an EXISTING VisionWorkx workspace
+}
+```
+Without `workspace_slug` a new workspace is created (named after the business). Response:
+`{ "tenant": { …, "profile_url", "site_url" }, "created_workspace": true, "invite": { "ok": true, "invited": true } | null }`.
+`invite.invited: false` means they already had a login and were just added. `409` if the slug is taken or the
+workspace is already in the Hub. Unknown category slugs are skipped.
+
+### `PATCH /tenants/<slug>`
+Send only what changes:
+
+```json
+{ "status": "active", "tier": "pro", "subdomain": "joes", "template_key": "trades",
+  "veteran_owned": true, "business_name": "Joe's Plumbing & Heating" }
+```
+- `status`: go live (`active`), hide (`paused`), or back to `draft`.
+- `tier`: moving down to `listing` stops the microsite at once (its address is kept for later).
+- `subdomain`: the microsite address `<subdomain>.sites.revalorllc.com` (lowercase, 1–63, not reserved such as
+  `www`, `admin`, `hub`, `directory`). `null` removes it. When a Microsite/Pro tenant gets a new address (or an
+  upgrade gives an existing address a site) it's connected on Vercel automatically; the response's `domain`
+  says how that went: `{ "ok": true, "hostname": "joes.sites.revalorllc.com" }` or
+  `{ "ok": false, "hostname": …, "error": "…" }` (the address is still saved — retry by PATCHing it again or tell RA).
+- `veteran_owned`: Revalor verifies this; owners can't set it themselves.
+- Not changeable here: `slug`, and the business's own content (owners edit that in their workspace).
+
+Response: `{ "tenant": { … }, "domain": null | { … } }`. `409` subdomain already used; `400` reserved/badly formed.
+
+### `GET /tenants/<slug>/leads`
+The tenant's leads (VisionWorkx form submissions), newest first. **Personal data** — show only to Revalor staff.
+Query: `limit` 1–100 (default 50), `before=<created_at of the last lead you have>` for the next page.
+
+```json
+{ "leads": [ { "id": "…", "created_at": "…", "status": "new", "source_url": "https://…",
+  "data": { "name": "Sam", "email": "sam@example.com", "phone": "…", "message": "…" },
+  "module": { "name": "Contact form", "type": "lead_capture" } } ],
+  "next_before": "2026-12-01T…" }
+```
+`data` keys are whatever the form asked for. `status` is `new|contacted|won|lost`. `next_before` is `null` on
+the last page.
+
+### `GET /tenants/<slug>/analytics`
+Per month, oldest first. Query: `months` 1–24 (default 6).
+```json
+{ "slug": "joes-plumbing", "tracking": { "leads": true, "page_events": false },
+  "months": [ { "month": "2026-12", "leads": 4, "views": null, "calls": null, "website_clicks": null, "directions": null } ] }
+```
+`views`, `calls`, `website_clicks` and `directions` are `null` until Phase 5 turns on tracking
+(`tracking.page_events` becomes `true`); show "—" for them until then.
+
+## Placements (paid spots)
+
+### `GET /placements`
+Query: `state=live|upcoming|ended|all` (default `live`), `type`, `slug`.
+```json
+{ "placements": [ { "id": "…", "type": "featured", "slug": "joes-plumbing", "business_name": "Joe's Plumbing",
+  "category_slug": null, "starts_at": "…", "ends_at": "…", "live": true, "created_at": "…" } ] }
+```
+
+### `POST /placements` → `201`
+```json
+{ "slug": "joes-plumbing", "type": "category_top", "category_slug": "plumbing",
+  "starts_at": "2027-01-01T00:00:00Z",   // optional, default now
+  "days": 30 }                            // or "ends_at": "<ISO>"; at most 366 days
+```
+Response: `{ "placement": { … }, "warning": null | "The tenant isn't live, so this placement won't show until it is." }`.
+A placement only shows while the tenant is `active`.
+
+### `PATCH /placements/<id>`
+`{ "end": true }` ends it now (an upcoming one is cancelled), or `{ "ends_at": "<ISO>" }` moves the end date.
+Placements are never deleted, so the history stays for billing and reports. `409` if already ended.
+
+## Categories
+
+### `GET /categories`
+`{ "categories": [ { "id", "slug", "name", "description", "position", "active" } ] }` — for pickers.
+
+---
+
+## Setup
+
+| Where | Env var | Value |
+|---|---|---|
+| Vercel · vision-workx (Production + Preview) | `HUB_ADMIN_SECRET` | random, 64 hex chars |
+| Vercel · revalor-admin | `VISIONWORKX_HUB_ADMIN_SECRET` | the same value |
+
+Optional on vision-workx: `HUB_VERCEL_PROJECT` (default `vision-workx`) and `HUB_VERCEL_TEAM_ID` (default the
+Revalor team) — where microsite addresses are connected; uses the existing `VERCEL_API_TOKEN`.
+
+Quick check (from a terminal, with the key in `$KEY`):
+```
+curl -s https://vision-workx.vercel.app/api/admin/hub/categories -H "Authorization: Bearer $KEY"
+```
+
+## Not yet (later phases)
+- Page views / clicks in analytics — Phase 5.
+- Billing (Stripe tiers, failed payment → pause) and custom domains — Phase 6. Until then tier and status are set
+  by hand through this API.
+- Microsite contact forms feeding leads — Phase 7 (leads today come from VisionWorkx modules).
+
+Code: `app/api/admin/hub/*`, checks in `lib/hub/admin.ts`, tests in `lib/hub/admin.test.ts` and
+`qa/products/visionworkx/hub-admin.qa.ts`.

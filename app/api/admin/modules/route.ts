@@ -5,6 +5,7 @@ import { normalizeDomainList } from "@/lib/modules/domains";
 import { DEFAULT_LEAD_FORM, parseFormConfig } from "@/lib/modules/config";
 import { MODULE_TYPES, type ModuleType } from "@/lib/modules/constants";
 import { limitsFor } from "@/lib/modules/plans";
+import { inviteMember } from "@/lib/modules/invite";
 
 // Operator-only actions for setting clients up. Everything here uses the
 // modules service role, so the operator check comes first, always.
@@ -52,22 +53,9 @@ export async function POST(req: NextRequest) {
     if (!EMAIL_RE.test(email)) return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
     const redirectTo = `${req.nextUrl.origin}/workspace/auth/confirm`; // invite links carry the session in the URL fragment
 
-    let userId: string | null = null;
-    const inv = await db.auth.admin.inviteUserByEmail(email, { redirectTo });
-    if (inv.data?.user) userId = inv.data.user.id;
-    else {
-      // Already has a login: find it and just add the membership.
-      for (let page = 1; page <= 10 && !userId; page++) {
-        const { data } = await db.auth.admin.listUsers({ page, perPage: 200 });
-        const hit = data?.users.find((u) => u.email?.toLowerCase() === email);
-        if (hit) userId = hit.id;
-        if (!data || data.users.length < 200) break;
-      }
-    }
-    if (!userId) return NextResponse.json({ error: inv.error?.message ?? "Couldn't invite that email." }, { status: 400 });
-    const { error } = await db.from("vw_workspace_members").upsert({ workspace_id: id, user_id: userId, role });
-    if (error) return NextResponse.json({ error: "Invited, but couldn't add them to the workspace." }, { status: 500 });
-    return NextResponse.json({ ok: true, invited: !!inv.data?.user });
+    const r = await inviteMember(db, id, email, role, redirectTo);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json({ ok: true, invited: r.invited });
   }
 
   if (action === "create_module") {
