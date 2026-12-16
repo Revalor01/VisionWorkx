@@ -15,6 +15,12 @@ export default async function WorkspaceLayout(props: { children: React.ReactNode
     .eq("workspace_id", workspace.id)
     .eq("type", "booking");
   const hasBooking = (bookingModules ?? 0) > 0;
+  // Revalor Hub: members can read their own listing (RLS), so this only finds one they're in.
+  const { count: hubListings } = await supabase
+    .from("vw_hub_listings")
+    .select("workspace_id", { count: "exact", head: true })
+    .eq("workspace_id", workspace.id);
+  const inHub = role === "owner" && (hubListings ?? 0) > 0;
   const base = `/workspace/${workspace.slug}`;
   return (
     <div className="min-h-screen bg-gray-50">
@@ -31,6 +37,9 @@ export default async function WorkspaceLayout(props: { children: React.ReactNode
             )}
             <Link href={`${base}/modules`} className="rounded-lg px-3 py-2 font-medium text-gray-700 hover:bg-gray-100">Modules &amp; install</Link>
             <Link href={`${base}/emails`} className="rounded-lg px-3 py-2 font-medium text-gray-700 hover:bg-gray-100">Emails</Link>
+            {inHub && (
+              <Link href={`${base}/hub`} className="rounded-lg px-3 py-2 font-medium text-gray-700 hover:bg-gray-100" data-testid="nav-hub">Hub listing</Link>
+            )}
             <Link href={`${base}/billing`} className="rounded-lg px-3 py-2 font-medium text-gray-700 hover:bg-gray-100">Billing</Link>
             {role === "owner" && (
               <Link href={`${base}/settings`} className="rounded-lg px-3 py-2 font-medium text-gray-700 hover:bg-gray-100">Settings</Link>

@@ -1,6 +1,6 @@
 # Revalor Hub
 
-_As of 2026-12-16 — Phase 1 (directory MVP) and Phase 2 (client microsites)._
+_As of 2026-12-16 — Phase 1 (directory MVP), Phase 2 (client microsites) and Phase 3 (client editor)._
 
 A public directory of local client businesses. Full brief: `~/revalor-documents/revalor-hub/`
 (build brief from the owner). This repo is the Hub builder (RA); revalor-admin gets a management
@@ -41,6 +41,23 @@ site is live). Only the server (service role) writes.
 - Reserved names (www, admin, hub, directory, …) are refused by a database check.
 - Samples: `scripts/hub-seed-samples.mjs --sites` gives the Microsite/Pro samples addresses
   (`test`, `firststate`, `bluehen`, `sunrise`).
+
+## Client editor (Phase 3)
+- Owners sign in with the normal workspace login (password or emailed link) and see a **Hub listing** tab
+  (`/workspace/<slug>/hub`, owners only, shown when the workspace has a listing). Editor: `components/hub/HubEditor.tsx`.
+- Tabs: Profile (text, contact, hide street, areas served, socials, up to 3 categories), Hours (per day, up to
+  two ranges), Photos (logo, main photo, gallery), Sections (services, reviews, gallery, FAQ, closing CTA — only
+  those the tier allows), Look (Microsite/Pro: template + preset theme only).
+- **Draft → preview → publish.** `PUT/DELETE /api/workspace/<slug>/hub/draft` saves/discards the draft
+  (`vw_hub_drafts`, server-only); `/hub-preview/<slug>?view=site|profile` renders the draft for the owner (noindex);
+  `POST /api/workspace/<slug>/hub/publish` re-checks and calls `vw_hub_publish()` (service role only), which
+  copies it into the listing, sections and categories in one step and clears the draft.
+- Every save is checked by `validateDraft()` in `lib/hub/editor.ts` (lengths, times, https links, tier sections,
+  photos only from the owner's own folder or already live). Owners can't change slug, tier, status, site
+  address or placements.
+- Photos: `POST /api/workspace/<slug>/hub/upload` returns a one-time signed upload link to
+  `vw-hub-media/<workspace id>/<uuid>.<ext>` (public bucket, no storage policies, jpg/png/webp ≤ 5 MB, 200
+  files per workspace). Publish/discard delete unused photos older than 30 minutes.
 
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |
