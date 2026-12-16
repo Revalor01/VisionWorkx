@@ -5,6 +5,8 @@ import type { Database } from "@/lib/database.types";
 import { allowedFrameDomains } from "@/lib/modules/frameGuard";
 import { frameAncestors } from "@/lib/modules/domains";
 import { HUB_HOST_HEADER, hubRewritePath, isHubHost } from "@/lib/hub/host";
+import { siteRewritePath, subdomainOf, UNKNOWN_SITE } from "@/lib/hub/sites";
+import { slugForSubdomain } from "@/lib/hub/siteLookup";
 
 const TRIAL_DAYS = 14;
 
@@ -37,6 +39,7 @@ const MAINTENANCE_BYPASS_PREFIXES = [
   // Revalor Hub (public directory of client businesses) — client listings
   // must stay up through a VisionWorkx maintenance window too.
   "/hub",
+  "/sites",
   "/embed.js",
   "/google76cb218efc22afc2.html",
   // Tracked short links (/go/<code>) sit in published posts and sent emails
@@ -97,6 +100,16 @@ export async function middleware(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = hubRewritePath(req.nextUrl.pathname);
     return NextResponse.rewrite(url, { request: { headers } });
+  }
+  // Client microsites (<name>.sites.revalorllc.com): same lock-down as the Hub host —
+  // every path is served from /sites/<slug>/..., unknown or non-microsite names get
+  // the friendly "no site here" page.
+  const siteLabel = subdomainOf(host);
+  if (siteLabel) {
+    const slug = (await slugForSubdomain(siteLabel)) ?? UNKNOWN_SITE;
+    const url = req.nextUrl.clone();
+    url.pathname = siteRewritePath(slug, req.nextUrl.pathname);
+    return NextResponse.rewrite(url);
   }
   // The header is only ever set above; never trust one a visitor sends.
   if (req.headers.has(HUB_HOST_HEADER) && req.nextUrl.pathname.startsWith("/hub")) {

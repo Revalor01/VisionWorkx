@@ -10,6 +10,8 @@
 //
 // Usage: node --env-file=.env.local scripts/hub-seed-samples.mjs   (Node 22+)
 //        Add --dry-run to print what it would do.
+//        --sites: also give the Microsite/Pro samples their microsite address and preset
+//        theme (only rows with is_sample = true are ever updated).
 import { createClient } from "@supabase/supabase-js";
 
 const URL = process.env.MODULES_SUPABASE_URL ?? process.env.NEXT_PUBLIC_MODULES_SUPABASE_URL;
@@ -172,6 +174,20 @@ for (const s of SAMPLES) {
       }),
       `placement ${s.slug}`,
     );
+  }
+}
+// Phase 2: microsite addresses + preset themes for the Microsite/Pro samples.
+const SITES = {
+  "harbor-line-plumbing": { subdomain: "test", theme: { preset: "established" } },
+  "first-state-comfort-hvac": { subdomain: "firststate", theme: { preset: "industrial" } },
+  "blue-hen-bookkeeping": { subdomain: "bluehen", theme: { preset: "classic" } },
+  "sunrise-corner-bakery": { subdomain: "sunrise", theme: { preset: "bakery" } },
+};
+if (process.argv.includes("--sites")) {
+  for (const [slug, v] of Object.entries(SITES)) {
+    console.log(`${DRY ? "would set" : "setting"} ${slug} → ${v.subdomain}.sites.revalorllc.com (${v.theme.preset})`);
+    if (DRY) continue;
+    must(await db.from("vw_hub_listings").update(v).eq("slug", slug).eq("is_sample", true), `site ${slug}`);
   }
 }
 console.log(DRY ? "Dry run done." : "Done.");

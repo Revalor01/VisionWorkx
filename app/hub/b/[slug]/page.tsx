@@ -11,6 +11,7 @@ import { hubUrl } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
 import { sectionsFor, type ParsedSection } from "@/lib/hub/sections";
 import { can } from "@/lib/hub/tiers";
+import { siteOrigin } from "@/lib/hub/sites";
 import JsonLd from "../../_components/JsonLd";
 import { SampleBadge, VeteranBadge } from "../../_components/Badges";
 
@@ -44,7 +45,9 @@ export default async function HubProfilePage({ params }: Props) {
   const primary = listing.categories[0];
   const tel = can(listing, "click_actions") ? telHref(listing.phone) : null;
   const directions = can(listing, "click_actions") ? directionsHref(listing) : null;
-  const website = safeHttpUrl(listing.website_url);
+  // Microsite/Pro clients get their Revalor microsite as "the website"; others link out.
+  const website =
+    listing.subdomain && can(listing, "microsite") ? siteOrigin(listing.subdomain) : safeHttpUrl(listing.website_url);
   const mailto = mailtoHref(listing.email);
   const address = displayAddress(listing);
   const hero = safeHttpUrl(listing.hero_url);

@@ -193,6 +193,12 @@ try {
   check("public can't read the raw street column", !!hiddenStreet.error);
   const pubStreet = (await hubAnon.from("vw_hub_listings").select("public_street, public_postal_code").eq("workspace_id", wsA.id)).data?.[0];
   check("hidden address stays hidden from the public", pubStreet && pubStreet.public_street === null && pubStreet.public_postal_code === null);
+  await admin.from("vw_hub_listings").update({ subdomain: `${tag}-a` }).eq("workspace_id", wsA.id);
+  await admin.from("vw_hub_listings").update({ subdomain: `${tag}-b` }).eq("workspace_id", wsB.id);
+  const siteRows = (await hubAnon.from("vw_hub_listings").select("subdomain").in("subdomain", [`${tag}-a`, `${tag}-b`])).data ?? [];
+  check("public can look up an active microsite address, not a draft's", siteRows.length === 1 && siteRows[0].subdomain === `${tag}-a`);
+  const reserved = await admin.from("vw_hub_listings").update({ subdomain: "admin" }).eq("workspace_id", wsA.id);
+  check("reserved microsite names are refused", !!reserved.error);
   const anonWrite = await hubAnon.from("vw_hub_listings").insert({ workspace_id: wsB.id, slug: `${tag}-x`, business_name: "X" });
   check("public can't create Hub listings", !!anonWrite.error);
   const bDraft = (await b.client.from("vw_hub_listings").select("slug").eq("workspace_id", wsB.id)).data ?? [];

@@ -1,6 +1,6 @@
 # Revalor Hub
 
-_As of 2026-12-16 — Phase 1 (directory MVP)._
+_As of 2026-12-16 — Phase 1 (directory MVP) and Phase 2 (client microsites)._
 
 A public directory of local client businesses. Full brief: `~/revalor-documents/revalor-hub/`
 (build brief from the owner). This repo is the Hub builder (RA); revalor-admin gets a management
@@ -23,14 +23,32 @@ same pages are at `/hub/...` — use that for previews. `/hub` is exempt from ma
 Public pages read with the modules **anon** key, so RLS decides what's visible: active listings,
 visible sections, running placements. Listings have column-level grants: the public never gets
 `street`/`postal_code` (it reads `public_street`/`public_postal_code`, empty when `show_address`
-is off), `subdomain`, `custom_domain` or `theme`. Only the server (service role) writes in Phase 1.
+is off). Since Phase 2 it may read `subdomain`, `custom_domain` and `theme` (public by nature once a
+site is live). Only the server (service role) writes.
 `scripts/modules-isolation-test.mjs` checks all of this.
+
+## Microsites (Phase 2)
+- Address: `<subdomain>.sites.revalorllc.com` (`SITES_DOMAIN`). Middleware looks the label up
+  (`lib/hub/siteLookup.ts`, anon key, 60 s in-memory cache) and rewrites every path to
+  `/sites/<slug>/...`; unknown, paused or Listing-tier names get the "no page here" 404. `/sites` is
+  exempt from maintenance mode. Preview on the app host at `/sites/<slug>`.
+- Templates (`lib/hub/templates.ts`): `trades`, `professional`, `food_retail`, each with 3 preset
+  themes chosen by `theme.preset`. Colours come from code only — never from the database.
+- DNS: one wildcard CNAME `*.sites` → `2d2a7e37c564bb91.vercel-dns-017.com` at SiteGround (done
+  2026-12-16). Each live site's hostname must also be added to the Vercel project (own certificate):
+  `provisionSiteDomain()` in `lib/hub/siteDomains.ts` (admin API, Phase 3b) or
+  `vercel domains add <name>.sites.revalorllc.com vision-workx`.
+- Reserved names (www, admin, hub, directory, …) are refused by a database check.
+- Samples: `scripts/hub-seed-samples.mjs --sites` gives the Microsite/Pro samples addresses
+  (`test`, `firststate`, `bluehen`, `sunrise`).
 
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |
 |---|---|---|
 | `HUB_HOSTS` | Vercel (vision-workx) | `directory.revalorllc.com` |
 | `HUB_ORIGIN` | Vercel (vision-workx) | `https://directory.revalorllc.com` (canonical URLs, sitemap, JSON-LD) |
+| `SITES_DOMAIN` | Vercel (vision-workx) | `sites.revalorllc.com` |
+| `HUB_VERCEL_PROJECT` | Vercel (vision-workx) | `vision-workx` (where microsite hostnames are added) |
 
 ## DNS
 (`hub.revalorllc.com` is taken: it is the Christian Friends Hub site, a separate Vercel project. Never move it.)

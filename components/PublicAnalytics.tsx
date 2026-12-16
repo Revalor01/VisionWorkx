@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 
 // Cloudflare Web Analytics, on public marketing pages only. Never on client-site modules
@@ -10,9 +11,19 @@ import { usePathname } from "next/navigation";
 const PUBLIC_PATHS = ["/", "/start", "/web-app-vs-web-page"];
 const isPublic = (path: string) => PUBLIC_PATHS.includes(path);
 
+// Client microsites (<name>.sites.revalorllc.com) also have a "/" — they are the
+// client's site, not ours, so no Revalor analytics there.
+const isClientSite = (host: string) => host.endsWith(".sites.revalorllc.com");
+
 export default function PublicAnalytics() {
   const pathname = usePathname();
-  if (!isPublic(pathname)) return null;
+  // Server render: assume a client site (render nothing); the browser decides on hydration.
+  const clientSite = useSyncExternalStore(
+    () => () => {},
+    () => isClientSite(window.location.hostname),
+    () => true,
+  );
+  if (!isPublic(pathname) || clientSite) return null;
   return (
     <Script
       type="module"

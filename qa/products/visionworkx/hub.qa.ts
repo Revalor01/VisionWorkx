@@ -5,7 +5,7 @@ import { modulesAdmin } from "../../lib/modules";
 // host (and at the root of hub.revalorllc.com). Profiles are created on the qaWorkspace
 // fixture (is_test, deleted after the test — the listing goes with it).
 
-async function addListing(workspaceId: string, status: "active" | "draft") {
+async function addListing(workspaceId: string, status: "active" | "draft", extra: Record<string, unknown> = {}) {
   const slug = `qa-hub-${status}-${Date.now().toString(36)}`;
   const { error } = await modulesAdmin().from("vw_hub_listings").insert({
     workspace_id: workspaceId,
@@ -19,6 +19,7 @@ async function addListing(workspaceId: string, status: "active" | "draft") {
     region: "DE",
     postal_code: "19901",
     hours: { mon: [["08:00", "17:00"]] },
+    ...extra,
   });
   if (error) throw new Error(`QA hub listing: ${error.message}`);
   return slug;
@@ -59,4 +60,20 @@ qa({ id: "visionworkx/hub/sitemap", area: "Revalor Hub", title: "Hub sitemap and
   expect(await sm.text()).toContain("<urlset");
   const rb = await request.get("/hub/robots.txt");
   expect(await rb.text()).toContain("Sitemap:");
+});
+
+qa({ id: "visionworkx/hub/microsite", area: "Revalor Hub", title: "A Microsite-tier business gets its one-page site", mobile: true }, async ({ page, qaWorkspace }) => {
+  const sub = `qa${Date.now().toString(36)}`;
+  const slug = await addListing(qaWorkspace.id, "active", { tier: "microsite", subdomain: sub, template_key: "food_retail", theme: { preset: "bistro" } });
+  await page.goto(`/sites/${slug}`);
+  await expect(page.getByTestId("microsite")).toHaveAttribute("data-template", "food_retail");
+  await expect(page.getByRole("heading", { level: 1, name: "QA Hub active" })).toBeVisible();
+  await expect(page.getByTestId("site-hero-call")).toHaveAttribute("href", "tel:3025550199");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://${sub}.sites.revalorllc.com`);
+});
+
+qa({ id: "visionworkx/hub/microsite-tier-gate", area: "Revalor Hub", title: "A Listing-tier business has no microsite" }, async ({ page, qaWorkspace }) => {
+  const slug = await addListing(qaWorkspace.id, "active", { tier: "listing", subdomain: `qa${Date.now().toString(36)}` });
+  const res = await page.goto(`/sites/${slug}`);
+  expect(res?.status()).toBe(404);
 });
