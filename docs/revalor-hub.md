@@ -1,6 +1,6 @@
 # Revalor Hub
 
-_As of 2026-12-16 — Phase 1 (directory MVP), Phase 2 (client microsites) and Phase 3 (client editor)._
+_As of 2026-12-16 — Phase 1 (directory MVP), Phase 2 (client microsites), Phase 3 (client editor) and Phase 3b (admin API)._
 
 A public directory of local client businesses. Full brief: `~/revalor-documents/revalor-hub/`
 (build brief from the owner). This repo is the Hub builder (RA); revalor-admin gets a management
@@ -60,6 +60,14 @@ site is live). Only the server (service role) writes.
   files and 100 upload links per workspace per day, logged in `vw_hub_upload_links`). Publish/discard delete unused photos older than 30 minutes.
 - The veteran-owned badge is NOT owner-editable: Revalor verifies it.
 
+## Admin API (Phase 3b)
+`/api/admin/hub/*` — tenants (list/detail/create/patch), leads, analytics, placements, categories. Bearer
+`HUB_ADMIN_SECRET` (revalor-admin server) or the operator's admin SSO session (`hubAdminGate`,
+`lib/hub/adminServer.ts`). Full contract for Anubis: **`HUB_ADMIN_API.md`** (repo root). Setting a subdomain
+connects it on Vercel (`provisionSiteDomain`, team id defaults to the Revalor team). No deletes: pause hides,
+placements are ended not removed. QA: `qa/products/visionworkx/hub-admin.qa.ts` (lifecycle test skips when
+`HUB_ADMIN_SECRET` isn't in the run's env).
+
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |
 |---|---|---|
@@ -67,6 +75,8 @@ site is live). Only the server (service role) writes.
 | `HUB_ORIGIN` | Vercel (vision-workx) | `https://directory.revalorllc.com` (canonical URLs, sitemap, JSON-LD) |
 | `SITES_DOMAIN` | Vercel (vision-workx) | `sites.revalorllc.com` |
 | `HUB_VERCEL_PROJECT` | Vercel (vision-workx) | `vision-workx` (where microsite hostnames are added) |
+| `HUB_VERCEL_TEAM_ID` | Vercel (vision-workx) | the Revalor team id |
+| `HUB_ADMIN_SECRET` | Vercel (vision-workx) — **required for revalor-admin** | none: bearer key for `/api/admin/hub/*` (≥ 32 chars) |
 
 ## DNS
 (`hub.revalorllc.com` is taken: it is the Christian Friends Hub site, a separate Vercel project. Never move it.)
