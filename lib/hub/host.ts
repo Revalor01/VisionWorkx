@@ -1,6 +1,6 @@
 // Revalor Hub hostname routing. Pure functions so middleware.ts stays small and testable.
 //
-// On a Hub host (hub.revalorllc.com by default) every path is rewritten under the
+// On a Hub host (directory.revalorllc.com by default) every path is rewritten under the
 // internal /hub prefix, so the host can only ever serve Hub pages — never the app,
 // admin or sign-in pages. On the app's own host the same pages are reachable at
 // /hub/... (handy for previews before the Hub DNS exists).
@@ -9,7 +9,7 @@ export const HUB_INTERNAL_PREFIX = "/hub";
 /** Request header the middleware sets so pages know to build links without /hub. */
 export const HUB_HOST_HEADER = "x-revalor-hub-host";
 
-const DEFAULT_HUB_HOSTS = ["hub.revalorllc.com"];
+const DEFAULT_HUB_HOSTS = ["directory.revalorllc.com"];
 
 /** Hostnames that serve the Hub at their root. HUB_HOSTS overrides (comma-separated). */
 export function hubHosts(env: string | undefined = process.env.HUB_HOSTS): string[] {
@@ -45,10 +45,10 @@ export function hubHref(path: string, onHubHost: boolean): string {
 /** Public origin used for canonical URLs, the sitemap and structured data. */
 export function hubOrigin(env: string | undefined = process.env.HUB_ORIGIN): string {
   const v = (env ?? "").trim().replace(/\/+$/, "");
-  return /^https?:\/\/[^/]+$/.test(v) ? v : "https://hub.revalorllc.com";
+  return /^https?:\/\/[^/]+$/.test(v) ? v : "https://directory.revalorllc.com";
 }
 
-/** Absolute canonical URL for a Hub path ("/b/acme" → "https://hub.revalorllc.com/b/acme"). */
+/** Absolute canonical URL for a Hub path ("/b/acme" → "https://directory.revalorllc.com/b/acme"). */
 export function hubUrl(path: string, origin: string = hubOrigin()): string {
   const p = path.startsWith("/") ? path : `/${path}`;
   return p === "/" ? origin : `${origin}${p}`;
