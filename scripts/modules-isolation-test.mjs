@@ -173,10 +173,12 @@ try {
     { workspace_id: wsB.id, type: "services", content: {}, visible: true },
   ]);
   const past = new Date(Date.now() - 86400000).toISOString();
-  await admin.from("vw_hub_placements").insert([
-    { workspace_id: wsA.id, type: "featured", ends_at: new Date(Date.now() + 86400000).toISOString() },
+  // Same keys in every row: a bulk insert sends missing keys as NULL, not the column default.
+  const placeIns = await admin.from("vw_hub_placements").insert([
+    { workspace_id: wsA.id, type: "featured", starts_at: new Date(Date.now() - 60000).toISOString(), ends_at: new Date(Date.now() + 86400000).toISOString() },
     { workspace_id: wsA.id, type: "spotlight", starts_at: new Date(Date.now() - 2 * 86400000).toISOString(), ends_at: past },
   ]);
+  if (placeIns.error) throw new Error(`hub placements: ${placeIns.error.message}`);
   const anonListings = (await hubAnon.from("vw_hub_listings").select("slug").in("workspace_id", [wsA.id, wsB.id])).data ?? [];
   check("public sees the active Hub listing", anonListings.some((r) => r.slug === `${tag}-hub-a`));
   check("public can't see a draft Hub listing", !anonListings.some((r) => r.slug === `${tag}-hub-b`));
