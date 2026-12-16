@@ -1,3 +1,4 @@
+import "server-only";
 // Connects a microsite address (<subdomain>.sites.revalorllc.com) to the Vercel
 // project so it gets its own certificate. DNS needs nothing per site: a wildcard
 // CNAME *.sites.revalorllc.com at SiteGround already points every name at Vercel.

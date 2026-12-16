@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "./middleware";
+import { resetSiteLookupCache } from "./lib/hub/siteLookup";
 
 // go.revalorllc.com only serves /go/<code>; everything else on that host
 // goes to revalorllc.com. Other hosts are unaffected.
@@ -52,6 +53,7 @@ describe("Revalor Hub host", () => {
 });
 
 describe("Revalor Hub microsites", () => {
+  beforeEach(() => resetSiteLookupCache());
   it("sends an unknown site name to the friendly 404", async () => {
     const res = await middleware(req("https://nobody.sites.revalorllc.com/"));
     expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe("/sites/_unknown");
