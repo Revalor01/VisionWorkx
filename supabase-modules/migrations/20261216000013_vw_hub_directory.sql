@@ -14,6 +14,13 @@
 --     subdomain, custom_domain stay server-only even then).
 --   * Revalor admin goes through the server-side admin API (Phase 3b), not RLS.
 
+-- array_to_string is only STABLE, which a stored generated column won't accept.
+-- For text[] it is in fact deterministic, so this wrapper is declared IMMUTABLE.
+create or replace function public.vw_hub_join_text(arr text[]) returns text
+language sql immutable parallel safe set search_path = '' as $$
+  select coalesce(pg_catalog.array_to_string(arr, ' '), '')
+$$;
+
 -- ── listing: one per workspace ──────────────────────────────────────────────
 create table public.vw_hub_listings (
   workspace_id   uuid primary key references public.vw_workspaces(id) on delete cascade,
@@ -45,7 +52,7 @@ create table public.vw_hub_listings (
   search         tsvector generated always as (
                    setweight(to_tsvector('english', coalesce(business_name,'')), 'A') ||
                    setweight(to_tsvector('english', coalesce(tagline,'')), 'B') ||
-                   setweight(to_tsvector('english', coalesce(city,'') || ' ' || array_to_string(service_area,' ')), 'B') ||
+                   setweight(to_tsvector('english', coalesce(city,'') || ' ' || public.vw_hub_join_text(service_area)), 'B') ||
                    setweight(to_tsvector('english', coalesce(about,'')), 'C')
                  ) stored,
   created_at     timestamptz not null default now(),
