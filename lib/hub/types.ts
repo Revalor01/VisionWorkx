@@ -16,6 +16,10 @@ export interface HubListing {
   tier: HubTier;
   status: HubStatus;
   template_key: string;
+  /** Microsite address label (<subdomain>.sites.revalorllc.com); Microsite/Pro only. */
+  subdomain: string | null;
+  /** {"preset": "<theme key>"} — see lib/hub/templates.ts. */
+  theme: Record<string, unknown>;
   tagline: string | null;
   about: string | null;
   phone: string | null;

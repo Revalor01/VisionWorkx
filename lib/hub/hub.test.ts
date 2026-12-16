@@ -16,6 +16,8 @@ const listing = (over: Partial<HubListing> = {}): HubListing => ({
   tier: "listing",
   status: "active",
   template_key: "trades",
+  subdomain: null,
+  theme: {},
   tagline: "Fast, friendly plumbing",
   about: null,
   phone: "(302) 555-0101",

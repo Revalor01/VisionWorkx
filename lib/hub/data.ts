@@ -8,7 +8,7 @@ import { cleanHours } from "./hours";
 import type { HubCategory, HubListing, HubListingWithCategories, HubSection } from "./types";
 
 const LISTING_COLUMNS =
-  "workspace_id, slug, business_name, tier, status, template_key, tagline, about, phone, email, website_url, " +
+  "workspace_id, slug, business_name, tier, status, template_key, subdomain, theme, tagline, about, phone, email, website_url, " +
   "street:public_street, city, region, postal_code:public_postal_code, show_address, service_area, hours, socials, logo_url, hero_url, " +
   "veteran_owned, is_sample, updated_at";
 const CATEGORY_COLUMNS = "id, slug, name, description, position";
@@ -39,6 +39,7 @@ export function toListing(row: ListingRow): HubListingWithCategories {
     ...rest,
     service_area: rest.service_area ?? [],
     socials: rest.socials ?? {},
+    theme: rest.theme ?? {},
     hours: cleanHours(rest.hours),
     categories,
   };

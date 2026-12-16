@@ -50,3 +50,40 @@ describe("Revalor Hub host", () => {
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
+
+describe("Revalor Hub microsites", () => {
+  it("sends an unknown site name to the friendly 404", async () => {
+    const res = await middleware(req("https://nobody.sites.revalorllc.com/"));
+    expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe("/sites/_unknown");
+  });
+
+  it("serves a live microsite from /sites/<slug>", async () => {
+    const { vi } = await import("vitest");
+    vi.stubEnv("NEXT_PUBLIC_MODULES_SUPABASE_URL", "https://db.test");
+    vi.stubEnv("NEXT_PUBLIC_MODULES_SUPABASE_ANON_KEY", "anon");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([{ slug: "acme", tier: "microsite" }]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const res = await middleware(req("https://acme.sites.revalorllc.com/sitemap.xml"));
+      expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe("/sites/acme/sitemap.xml");
+      expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("subdomain=eq.acme");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("a Listing-tier business gets no microsite", async () => {
+    const { vi } = await import("vitest");
+    vi.stubEnv("NEXT_PUBLIC_MODULES_SUPABASE_URL", "https://db.test");
+    vi.stubEnv("NEXT_PUBLIC_MODULES_SUPABASE_ANON_KEY", "anon");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ slug: "acme", tier: "listing" }]), { status: 200 })));
+    try {
+      const res = await middleware(req("https://acme.sites.revalorllc.com/"));
+      expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe("/sites/_unknown");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+});
