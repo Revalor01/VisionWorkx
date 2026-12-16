@@ -208,6 +208,33 @@ try {
   const ownerEdit = await a.client.from("vw_hub_listings").update({ tier: "pro" }).eq("workspace_id", wsA.id).select("tier");
   const tierNow = (await admin.from("vw_hub_listings").select("tier").eq("workspace_id", wsA.id).single()).data?.tier;
   check("owners can't change their Hub tier (Phase 1: server-only writes)", !!ownerEdit.error || tierNow === "listing");
+
+  // ── Revalor Hub Phase 3: editor drafts, publish function, photo bucket ──
+  await admin.from("vw_hub_drafts").insert({ workspace_id: wsA.id, data: { profile: { business_name: "Draft" } } });
+  const ownDraft = await a.client.from("vw_hub_drafts").select("workspace_id").eq("workspace_id", wsA.id);
+  check("owners can't read drafts directly (server routes only)", !!ownDraft.error || (ownDraft.data ?? []).length === 0);
+  const linkRows = await a.client.from("vw_hub_upload_links").select("id");
+  check("owners can't read the upload-link log", !!linkRows.error || (linkRows.data ?? []).length === 0);
+  const anonDraft = await hubAnon.from("vw_hub_drafts").select("workspace_id");
+  check("public can't read drafts", !!anonDraft.error || (anonDraft.data ?? []).length === 0);
+  const memberPublish = await a.client.rpc("vw_hub_publish", { p_workspace: wsA.id, p_data: { profile: { business_name: "Hacked" } } });
+  check("owners can't run publish directly", !!memberPublish.error);
+  const anonPublish = await hubAnon.rpc("vw_hub_publish", { p_workspace: wsB.id, p_data: { profile: { business_name: "Hacked" } } });
+  check("public can't run publish", !!anonPublish.error);
+  const nameNow = (await admin.from("vw_hub_listings").select("business_name").eq("workspace_id", wsA.id).single()).data?.business_name;
+  check("listing unchanged by those attempts", nameNow !== "Hacked");
+  const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
+  const memberUpload = await a.client.storage.from("vw-hub-media").upload(`${wsA.id}/${crypto.randomUUID()}.png`, png);
+  check("owners can't upload photos directly (signed links only)", !!memberUpload.error);
+  const anonUpload = await hubAnon.storage.from("vw-hub-media").upload(`${wsB.id}/${crypto.randomUUID()}.png`, png);
+  check("public can't upload photos", !!anonUpload.error);
+  const seeded = `${wsA.id}/${crypto.randomUUID()}.png`;
+  await admin.storage.from("vw-hub-media").upload(seeded, png, { contentType: "image/png" });
+  const anonList = await hubAnon.storage.from("vw-hub-media").list(wsA.id);
+  check("public can't list the photo folder", (anonList.data ?? []).length === 0);
+  const pub = await fetch(admin.storage.from("vw-hub-media").getPublicUrl(seeded).data.publicUrl);
+  check("public can view a photo by its address", pub.ok);
+  await admin.storage.from("vw-hub-media").remove([seeded]);
 } catch (err) {
   console.error("ERROR", err?.message ?? err);
   failures++;

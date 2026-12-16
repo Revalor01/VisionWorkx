@@ -1,5 +1,5 @@
-import { expect, qa } from "../../lib/qa";
-import { modulesAdmin } from "../../lib/modules";
+import { expect, qa, test } from "../../lib/qa";
+import { createTestWorkspace, memberApi, modulesAdmin, signIn, target } from "../../lib/modules";
 
 // Revalor Hub: the public directory of client businesses, served at /hub on the app
 // host (and at the root of hub.revalorllc.com). Profiles are created on the qaWorkspace
@@ -76,4 +76,98 @@ qa({ id: "visionworkx/hub/microsite-tier-gate", area: "Revalor Hub", title: "A L
   const slug = await addListing(qaWorkspace.id, "active", { tier: "listing", subdomain: `qa${Date.now().toString(36)}` });
   const res = await page.goto(`/sites/${slug}`);
   expect(res?.status()).toBe(404);
+});
+
+// ── Phase 3: the client editor ──────────────────────────────────────────────
+
+/** A 1×1 PNG, enough for an upload. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+
+async function removePhotos(workspaceId: string) {
+  const bucket = modulesAdmin().storage.from("vw-hub-media");
+  const { data } = await bucket.list(workspaceId, { limit: 1000 });
+  if (data?.length) await bucket.remove(data.map((f) => `${workspaceId}/${f.name}`));
+}
+
+qa(
+  { id: "visionworkx/hub/editor-hours-photos", area: "Revalor Hub", title: "A client updates their hours and photos alone, previews, then publishes", smoke: true },
+  async ({ page, context, qaWorkspace }) => {
+    const slug = await addListing(qaWorkspace.id, "active", { tier: "microsite", subdomain: `qa${Date.now().toString(36)}` });
+    try {
+      await signIn(context, qaWorkspace.owner);
+      await page.goto(`${target()}/workspace/${qaWorkspace.slug}`);
+      await page.getByTestId("nav-hub").click();
+      await expect(page.getByTestId("hub-editor")).toBeVisible();
+
+      await test.step("change Monday's hours and open Saturday", async () => {
+        await page.getByTestId("hub-tab-hours").click();
+        await page.getByTestId("hours-mon-from-0").fill("07:00");
+        await page.getByTestId("hours-mon-to-0").fill("15:30");
+        await page.getByTestId("hours-sat-open").check();
+      });
+      await test.step("upload a main photo and a gallery photo", async () => {
+        await page.getByTestId("hub-tab-photos").click();
+        await page.getByTestId("photo-hero-input").setInputFiles({ name: "van.png", mimeType: "image/png", buffer: PNG });
+        await expect(page.getByTestId("photo-hero-img")).toHaveAttribute("src", /vw-hub-media/);
+        await page.getByTestId("photo-gallery-input").setInputFiles({ name: "job.png", mimeType: "image/png", buffer: PNG });
+        await expect(page.getByTestId("gallery-img")).toHaveCount(1);
+      });
+      await test.step("save a draft: visitors still see the old hours", async () => {
+        await page.getByTestId("hub-save").click();
+        await expect(page.getByTestId("hub-state")).toHaveText(/Draft saved/);
+        const pub = await page.context().newPage();
+        await pub.goto(`/hub/b/${slug}`);
+        await expect(pub.getByText("8:00 AM – 5:00 PM")).toBeVisible();
+        await pub.close();
+      });
+      await test.step("preview shows the draft", async () => {
+        const pv = await page.context().newPage();
+        await pv.goto(`${target()}/hub-preview/${qaWorkspace.slug}?view=site`);
+        await expect(pv.getByTestId("microsite")).toBeVisible();
+        await expect(pv.getByText("7:00 AM – 3:30 PM").first()).toBeVisible();
+        await pv.close();
+      });
+      await test.step("publish: the public page updates", async () => {
+        await page.getByTestId("hub-publish").click();
+        await expect(page.getByTestId("hub-message")).toHaveText(/live now/);
+        await page.goto(`/hub/b/${slug}`);
+        await expect(page.getByText("7:00 AM – 3:30 PM")).toBeVisible();
+        await expect(page.getByText("9:00 AM – 5:00 PM")).toBeVisible(); // Saturday
+        await page.goto(`/sites/${slug}`);
+        await expect(page.locator('img[src*="vw-hub-media"]').first()).toBeVisible();
+      });
+    } finally {
+      await removePhotos(qaWorkspace.id);
+    }
+  },
+);
+
+qa({ id: "visionworkx/hub/editor-checks", area: "Revalor Hub", title: "The editor refuses bad hours, other plans' sections and other businesses" }, async ({ qaWorkspace }) => {
+  const other = await createTestWorkspace(`hub-other-${Date.now()}`);
+  const api = await memberApi(qaWorkspace.owner);
+  try {
+    await addListing(qaWorkspace.id, "active", { tier: "listing" });
+    await addListing(other.id, "active");
+    const base = { profile: { business_name: "QA" }, hours: {}, categories: [], sections: [] };
+    const badHours = await api.put(`/api/workspace/${qaWorkspace.slug}/hub/draft`, { data: { ...base, hours: { mon: [["17:00", "09:00"]] } } });
+    expect(badHours.status()).toBe(400);
+    expect((await badHours.json()).error).toMatch(/Monday: closing time must be after opening time/);
+    const gallery = await api.put(`/api/workspace/${qaWorkspace.slug}/hub/draft`, { data: { ...base, sections: [{ type: "gallery", content: {} }] } });
+    expect(gallery.status()).toBe(400);
+    const foreignPhoto = await api.put(`/api/workspace/${qaWorkspace.slug}/hub/draft`, {
+      data: { ...base, profile: { business_name: "QA", logo_url: "https://evil.example.com/x.png" } },
+    });
+    expect(foreignPhoto.status()).toBe(400);
+    const ok = await api.put(`/api/workspace/${qaWorkspace.slug}/hub/draft`, { data: base });
+    expect(ok.status()).toBe(200);
+    for (const path of ["draft", "publish", "upload"]) {
+      const res = await api.fetch(`/api/workspace/${other.slug}/hub/${path}`, { method: path === "draft" ? "PUT" : "POST", data: base });
+      expect([403, 404]).toContain(res.status());
+    }
+    const otherName = (await modulesAdmin().from("vw_hub_listings").select("business_name").eq("workspace_id", other.id).single()).data?.business_name;
+    expect(otherName).toBe("QA Hub active");
+  } finally {
+    await api.dispose();
+    await other.cleanup();
+  }
 });
