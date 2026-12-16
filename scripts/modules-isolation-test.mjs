@@ -186,6 +186,11 @@ try {
   check("public sees only running placements", anonPlacements.length === 1 && anonPlacements[0].type === "featured");
   const hubAnonWs = (await hubAnon.from("vw_workspaces").select("id").in("id", [wsA.id, wsB.id])).data ?? [];
   check("public still can't read workspaces", hubAnonWs.length === 0);
+  await admin.from("vw_hub_listings").update({ street: "9 Home Ln", postal_code: "19901", show_address: false }).eq("workspace_id", wsA.id);
+  const hiddenStreet = await hubAnon.from("vw_hub_listings").select("street").eq("workspace_id", wsA.id);
+  check("public can't read the raw street column", !!hiddenStreet.error);
+  const pubStreet = (await hubAnon.from("vw_hub_listings").select("public_street, public_postal_code").eq("workspace_id", wsA.id)).data?.[0];
+  check("hidden address stays hidden from the public", pubStreet && pubStreet.public_street === null && pubStreet.public_postal_code === null);
   const anonWrite = await hubAnon.from("vw_hub_listings").insert({ workspace_id: wsB.id, slug: `${tag}-x`, business_name: "X" });
   check("public can't create Hub listings", !!anonWrite.error);
   const bDraft = (await b.client.from("vw_hub_listings").select("slug").eq("workspace_id", wsB.id)).data ?? [];

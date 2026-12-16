@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hubHosts, hubHref, hubOrigin, hubRewritePath, hubUrl, isHubHost } from "./host";
 import { can, sectionAllowed } from "./tiers";
 import { cleanHours, formatTime, hasHours, hoursRows } from "./hours";
-import { directionsHref, displayAddress, safeHttpUrl, telHref } from "./format";
+import { directionsHref, displayAddress, mailtoHref, safeHttpUrl, telHref } from "./format";
 import { breadcrumbJsonLd, jsonLdScript, localBusinessJsonLd, schemaType } from "./jsonld";
 import { parseSection, sectionsFor } from "./sections";
 import { robotsTxt, sitemapXml } from "./sitemap";
@@ -126,6 +126,12 @@ describe("format", () => {
       "https://www.google.com/maps/dir/?api=1&destination=Dover%2C%20DE",
     );
     expect(directionsHref(listing({ street: null, city: null, region: null, postal_code: null }))).toBeNull();
+  });
+
+  it("only builds plain mailto links", () => {
+    expect(mailtoHref("owner@acme.example")).toBe("mailto:owner@acme.example");
+    expect(mailtoHref("a@b.com?body=hi")).toBeNull();
+    expect(mailtoHref("not-an-email")).toBeNull();
   });
 
   it("only allows http(s) links", () => {

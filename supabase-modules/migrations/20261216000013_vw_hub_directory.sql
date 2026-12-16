@@ -5,6 +5,12 @@
 -- Hub data is a 1:1 extension (vw_hub_listings.workspace_id). vw_workspaces itself is
 -- NOT changed and is never readable by the public (it holds webhook_secret).
 --
+-- Run ONCE, in a fresh SQL-editor tab. Rollback (new tables only, nothing depends on
+-- them; needs the owner's OK because it deletes Hub data):
+--   drop table if exists public.vw_hub_placements, public.vw_hub_listing_categories,
+--     public.vw_hub_sections, public.vw_hub_categories, public.vw_hub_listings;
+--   drop function if exists public.vw_hub_join_text(text[]);
+--
 -- Access (plain English):
 --   * Anyone (signed out included) can read ACTIVE listings, their VISIBLE sections,
 --     their categories and their CURRENT placements. Nothing else.
@@ -49,6 +55,10 @@ create table public.vw_hub_listings (
   hero_url       text check (hero_url is null or hero_url ~ '^https://'),
   veteran_owned  boolean not null default false,
   is_sample      boolean not null default false,              -- seeded demo rows, badged "Sample"
+  -- The public reads these instead of street / postal_code (see grants below), so a
+  -- home-based business that hides its address never exposes it through the API.
+  public_street      text generated always as (case when show_address then street end) stored,
+  public_postal_code text generated always as (case when show_address then postal_code end) stored,
   search         tsvector generated always as (
                    setweight(to_tsvector('english', coalesce(business_name,'')), 'A') ||
                    setweight(to_tsvector('english', coalesce(tagline,'')), 'B') ||
@@ -120,8 +130,15 @@ alter table public.vw_hub_placements         enable row level security;
 
 revoke all on public.vw_hub_listings, public.vw_hub_sections, public.vw_hub_categories,
               public.vw_hub_listing_categories, public.vw_hub_placements from anon, authenticated;
-grant select on public.vw_hub_listings, public.vw_hub_sections, public.vw_hub_categories,
+grant select on public.vw_hub_sections, public.vw_hub_categories,
                 public.vw_hub_listing_categories, public.vw_hub_placements to anon, authenticated;
+-- Listings: column-level read. NOT granted: street and postal_code (the public gets
+-- public_street / public_postal_code, which are empty when the address is hidden),
+-- and subdomain, custom_domain, theme (server-only until the phases that need them).
+grant select (workspace_id, slug, business_name, tier, status, template_key, tagline, about, phone, email,
+              website_url, public_street, city, region, public_postal_code, show_address, service_area, hours,
+              socials, logo_url, hero_url, veteran_owned, is_sample, search, created_at, updated_at)
+  on public.vw_hub_listings to anon, authenticated;
 
 -- Anyone may read a listing that is active.
 create policy "public reads active listings" on public.vw_hub_listings
@@ -167,7 +184,8 @@ insert into public.vw_hub_categories (slug, name, position) values
   ('plumbing','Plumbing',10), ('electrical','Electrical',20), ('hvac','Heating & Cooling',30),
   ('landscaping','Landscaping',40), ('cleaning','Cleaning',50), ('contractors','Contractors & Remodeling',60),
   ('auto','Auto Services',70), ('professional-services','Professional Services',80),
-  ('food-drink','Food & Drink',90), ('retail','Retail',100);
+  ('food-drink','Food & Drink',90), ('retail','Retail',100)
+on conflict (slug) do nothing;
 
 -- Sample listings (5–10, is_sample = true, workspaces billing_status 'comped') are
 -- inserted by a separate seed script, not this migration, so removing them later is

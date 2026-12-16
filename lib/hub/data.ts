@@ -9,7 +9,7 @@ import type { HubCategory, HubListing, HubListingWithCategories, HubSection } fr
 
 const LISTING_COLUMNS =
   "workspace_id, slug, business_name, tier, status, template_key, tagline, about, phone, email, website_url, " +
-  "street, city, region, postal_code, show_address, service_area, hours, socials, logo_url, hero_url, " +
+  "street:public_street, city, region, postal_code:public_postal_code, show_address, service_area, hours, socials, logo_url, hero_url, " +
   "veteran_owned, is_sample, updated_at";
 const CATEGORY_COLUMNS = "id, slug, name, description, position";
 const WITH_CATEGORIES = `${LISTING_COLUMNS}, vw_hub_listing_categories(is_primary, vw_hub_categories(${CATEGORY_COLUMNS}))`;

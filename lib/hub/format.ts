@@ -47,3 +47,11 @@ export function displayHost(u: string): string {
     return u;
   }
 }
+
+const EMAIL = /^[^\s@?&#<>"'%]+@[^\s@?&#<>"'%]+\.[A-Za-z]{2,}$/;
+
+/** "mailto:" link only for a plain address — no ?subject=/&body= smuggled in. */
+export function mailtoHref(email: string | null | undefined): string | null {
+  const e = (email ?? "").trim();
+  return EMAIL.test(e) && e.length <= 254 ? `mailto:${e}` : null;
+}

@@ -1,0 +1,45 @@
+# Revalor Hub
+
+_As of 2026-12-16 — Phase 1 (directory MVP)._
+
+A public directory of local client businesses. Full brief: `~/revalor-documents/revalor-hub/`
+(build brief from the owner). This repo is the Hub builder (RA); revalor-admin gets a management
+view later, only through an admin API documented in `HUB_ADMIN_API.md` (Phase 3b).
+
+## Where things live
+- **Data:** `vw_hub_*` tables in the **visionworkx-modules** project
+  (`supabase-modules/migrations/20261216000013_vw_hub_directory.sql`). A Hub client is a
+  `vw_workspaces` row; `vw_hub_listings.workspace_id` is the one-to-one extension.
+- **Pages:** `app/hub/*` — home, `/c/[category]`, `/b/[slug]`, `/search`, `/sitemap.xml`, `/robots.txt`.
+- **Logic:** `lib/hub/*` — host routing (`host.ts`), tier gating `can(tenant, feature)` (`tiers.ts`),
+  JSON-LD (`jsonld.ts`), public reads (`data.ts`).
+
+## Routing
+On a Hub host (`HUB_HOSTS`, default `hub.revalorllc.com`) middleware rewrites every path under
+`/hub`, so that host can only serve Hub pages (anything else is the Hub 404). On the app host the
+same pages are at `/hub/...` — use that for previews. `/hub` is exempt from maintenance mode.
+
+## Access
+Public pages read with the modules **anon** key, so RLS decides what's visible: active listings,
+visible sections, running placements. Listings have column-level grants: the public never gets
+`street`/`postal_code` (it reads `public_street`/`public_postal_code`, empty when `show_address`
+is off), `subdomain`, `custom_domain` or `theme`. Only the server (service role) writes in Phase 1.
+`scripts/modules-isolation-test.mjs` checks all of this.
+
+## Env vars (optional; safe defaults)
+| Var | Where | Default |
+|---|---|---|
+| `HUB_HOSTS` | Vercel (vision-workx) | `hub.revalorllc.com` |
+| `HUB_ORIGIN` | Vercel (vision-workx) | `https://hub.revalorllc.com` (canonical URLs, sitemap, JSON-LD) |
+
+## DNS
+`hub.revalorllc.com`: CNAME to Vercel at SiteGround, then add the domain to the vision-workx
+Vercel project (same as the other branded subdomains).
+
+## Sample listings
+`node --env-file=.env.local scripts/hub-seed-samples.mjs` (add `--dry-run` first). 7 fictional
+businesses: workspace slugs `hub-sample-*`, `billing_status = 'comped'`, `is_sample = true`
+(badged, noindex, not in the sitemap). Re-runnable; never deletes.
+
+## Tests
+`lib/hub/hub.test.ts`, `middleware.test.ts`, QA `qa/products/visionworkx/hub.qa.ts`.

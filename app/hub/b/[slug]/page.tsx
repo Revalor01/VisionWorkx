@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getListing, getSections } from "@/lib/hub/data";
 import { HUB_NAME } from "@/lib/hub/config";
-import { directionsHref, displayAddress, displayHost, safeHttpUrl, telHref } from "@/lib/hub/format";
+import { directionsHref, displayAddress, displayHost, mailtoHref, safeHttpUrl, telHref } from "@/lib/hub/format";
 import { hasHours, hoursRows } from "@/lib/hub/hours";
 import { breadcrumbJsonLd, localBusinessJsonLd } from "@/lib/hub/jsonld";
 import { hubUrl } from "@/lib/hub/host";
@@ -45,6 +45,7 @@ export default async function HubProfilePage({ params }: Props) {
   const tel = can(listing, "click_actions") ? telHref(listing.phone) : null;
   const directions = can(listing, "click_actions") ? directionsHref(listing) : null;
   const website = safeHttpUrl(listing.website_url);
+  const mailto = mailtoHref(listing.email);
   const address = displayAddress(listing);
   const hero = safeHttpUrl(listing.hero_url);
   const logo = safeHttpUrl(listing.logo_url);
@@ -138,11 +139,11 @@ export default async function HubProfilePage({ params }: Props) {
                   <dd>{tel ? <a href={tel} className="text-navy hover:underline">{listing.phone}</a> : listing.phone}</dd>
                 </div>
               )}
-              {listing.email && (
+              {mailto && (
                 <div>
                   <dt className="text-slate-500">Email</dt>
                   <dd>
-                    <a href={`mailto:${listing.email}`} className="break-all text-navy hover:underline">
+                    <a href={mailto} className="break-all text-navy hover:underline">
                       {listing.email}
                     </a>
                   </dd>
