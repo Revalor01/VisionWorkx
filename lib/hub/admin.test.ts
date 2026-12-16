@@ -9,6 +9,7 @@ describe("hasAdminSecret", () => {
     expect(hasAdminSecret(`bearer ${SECRET}`, SECRET)).toBe(true);
     expect(hasAdminSecret(`Bearer ${SECRET}x`, SECRET)).toBe(false);
     expect(hasAdminSecret(null, SECRET)).toBe(false);
+    expect(hasAdminSecret(SECRET, SECRET)).toBe(false); // the "Bearer " prefix is required
     expect(hasAdminSecret("Bearer ", "")).toBe(false);
     expect(hasAdminSecret("Bearer short", "short")).toBe(false); // too-short secrets never count
     expect(hasAdminSecret(`Bearer ${SECRET}`, undefined)).toBe(false);

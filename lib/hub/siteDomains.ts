@@ -28,7 +28,7 @@ export async function provisionSiteDomain(subdomain: string): Promise<ProvisionR
     );
     if (res.ok) return { ok: true, hostname };
     const body = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
-    if (body.error?.code === "domain_already_in_use_by_this_project" || body.error?.code === "domain_already_exists") return { ok: true, hostname };
+    if (body.error?.code === "domain_already_in_use_by_this_project") return { ok: true, hostname };
     return { ok: false, hostname, error: body.error?.message ?? `Vercel said ${res.status}.` };
   } catch {
     return { ok: false, hostname, error: "Couldn't reach Vercel." };

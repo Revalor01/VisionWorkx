@@ -21,7 +21,8 @@ Content-Type: application/json            (POST / PATCH)
 - The Revalor operator signed in to VisionWorkx admin (shared admin SSO cookie) may also call these routes from a
   browser on the VisionWorkx host. Clients' workspace logins are always refused.
 - Responses are JSON with `Cache-Control: no-store`. Errors are `{ "error": "<plain English>" }` with:
-  `400` bad input · `401` missing/wrong key · `404` no such tenant/placement/category · `409` conflict
+  `400` bad input · `401` missing/wrong key (the `Bearer ` prefix is required) · `403` browser (cookie) change
+  that isn't a same-origin JSON request · `404` no such tenant/workspace/placement/category · `409` conflict
   (slug/subdomain taken, already ended) · `500` server problem · `503` modules database not configured.
 - Tenants are addressed by their **Hub slug** (the `/b/<slug>` in the directory URL), which never changes.
 - Times are ISO 8601 UTC. QA test workspaces are hidden from lists.
@@ -43,7 +44,8 @@ Content-Type: application/json            (POST / PATCH)
 
 ### `GET /tenants`
 List tenants, sorted by name. Query (all optional): `status`, `tier`, `q` (name contains, max 100 chars),
-`samples=include|exclude|only` (default `include`; sample listings are Revalor's demos).
+`samples=include|exclude|only` (default `include`; sample listings are Revalor's demos). Returns at most
+1000 tenants. (`tests=include` also shows QA test tenants — for the test suite only.)
 
 ```json
 { "tenants": [ {
@@ -61,7 +63,8 @@ List tenants, sorted by name. Query (all optional): `status`, `tier`, `q` (name 
 `has_draft` = the owner has unpublished edits. `leads_30d` = form submissions in the last 30 days.
 
 ### `GET /tenants/<slug>`
-Everything above plus the full listing (`tagline`, `about`, `website_url`, `street`, `postal_code`,
+The listing columns above (`profile_url`, `site_url`, `categories` too — but **not** `owners`, `has_draft`
+or `leads_30d`) plus the full listing (`tagline`, `about`, `website_url`, `street`, `postal_code`,
 `show_address`, `service_area`, `hours`, `socials`, `logo_url`, `hero_url`), `workspace`
 (`slug`, `name`, `plan`, `billing_status` — the VisionWorkx Modules plan, separate from the Hub tier),
 `members` (`[{ email, role }]`), `sections` (`[{ id, type, position, visible, content }]`), `placements`
@@ -84,7 +87,8 @@ Create a tenant. It starts as `status: "draft"` (not public) until you PATCH it 
   "workspace_slug": "joes-workspace"          // optional: attach to an EXISTING VisionWorkx workspace
 }
 ```
-Without `workspace_slug` a new workspace is created (named after the business). Response:
+Without `workspace_slug` a new workspace is created (named after the business; its workspace slug is the
+Hub slug, or `<first 40 chars>-hub` if that workspace slug is already used). `404` if `workspace_slug` doesn't exist. Response:
 `{ "tenant": { …, "profile_url", "site_url" }, "created_workspace": true, "invite": { "ok": true, "invited": true } | null }`.
 `invite.invited: false` means they already had a login and were just added. `409` if the slug is taken or the
 workspace is already in the Hub. Unknown category slugs are skipped.
@@ -118,7 +122,8 @@ Query: `limit` 1–100 (default 50), `before=<created_at of the last lead you ha
   "module": { "name": "Contact form", "type": "lead_capture" } } ],
   "next_before": "2026-12-01T…" }
 ```
-`data` keys are whatever the form asked for. `status` is `new|contacted|won|lost`. `next_before` is `null` on
+`data` keys are whatever the form asked for. (Paging is by `created_at`; two leads with the exact same
+timestamp at a page boundary could be skipped — rare enough to ignore for admin views.) `status` is `new|contacted|won|lost`. `next_before` is `null` on
 the last page.
 
 ### `GET /tenants/<slug>/analytics`
@@ -127,13 +132,13 @@ Per month, oldest first. Query: `months` 1–24 (default 6).
 { "slug": "joes-plumbing", "tracking": { "leads": true, "page_events": false },
   "months": [ { "month": "2026-12", "leads": 4, "views": null, "calls": null, "website_clicks": null, "directions": null } ] }
 ```
-`views`, `calls`, `website_clicks` and `directions` are `null` until Phase 5 turns on tracking
+Lead counts use at most 20,000 submissions per request. `views`, `calls`, `website_clicks` and `directions` are `null` until Phase 5 turns on tracking
 (`tracking.page_events` becomes `true`); show "—" for them until then.
 
 ## Placements (paid spots)
 
 ### `GET /placements`
-Query: `state=live|upcoming|ended|all` (default `live`), `type`, `slug`.
+Query: `state=live|upcoming|ended|all` (default `live`), `type`, `slug`. At most 500, newest start first.
 ```json
 { "placements": [ { "id": "…", "type": "featured", "slug": "joes-plumbing", "business_name": "Joe's Plumbing",
   "category_slug": null, "starts_at": "…", "ends_at": "…", "live": true, "created_at": "…" } ] }
@@ -149,8 +154,9 @@ Response: `{ "placement": { … }, "warning": null | "The tenant isn't live, so 
 A placement only shows while the tenant is `active`.
 
 ### `PATCH /placements/<id>`
-`{ "end": true }` ends it now (an upcoming one is cancelled), or `{ "ends_at": "<ISO>" }` moves the end date.
-Placements are never deleted, so the history stays for billing and reports. `409` if already ended.
+`{ "end": true }` ends it now (an upcoming one is cancelled), or `{ "ends_at": "<ISO>" }` moves the end date
+(after `starts_at`, at most 366 days after it). Placements are never deleted, so the history stays for billing
+and reports. `409` if it has already ended (create a new one instead). `404` for an unknown id.
 
 ## Categories
 

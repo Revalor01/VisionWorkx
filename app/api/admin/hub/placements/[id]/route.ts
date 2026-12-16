@@ -20,10 +20,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { data: cur } = await db.from("vw_hub_placements").select("starts_at, ends_at").eq("id", id).maybeSingle();
   if (!cur) return bad("No placement with that id.", 404);
   const now = new Date().toISOString();
+  if (cur.ends_at <= now) return bad("That placement has already ended. Create a new one instead.", 409);
   let ends_at: string;
   let starts_at: string | undefined;
   if (b.end === true) {
-    if (cur.ends_at <= now) return bad("That placement has already ended.", 409);
     ends_at = now;
     // Not started yet: pull the start just before now so it never shows.
     if (cur.starts_at >= now) starts_at = new Date(Date.parse(now) - 1000).toISOString();

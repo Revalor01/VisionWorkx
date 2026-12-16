@@ -46,12 +46,23 @@ export async function membersByWorkspace(db: SupabaseClient, workspaceIds: strin
   if (!workspaceIds.length) return out;
   const { data: m } = await db.from("vw_workspace_members").select("workspace_id, user_id, role").in("workspace_id", workspaceIds);
   const emails = new Map<string, string | null>();
-  await Promise.all(
-    [...new Set((m ?? []).map((x) => x.user_id as string))].map(async (id) => {
-      const { data } = await db.auth.admin.getUserById(id);
-      emails.set(id, data?.user?.email ?? null);
-    }),
-  );
+  const ids = [...new Set((m ?? []).map((x) => x.user_id as string))];
+  if (ids.length > 20) {
+    // Many members: page through all logins once instead of one lookup each.
+    const want = new Set(ids);
+    for (let page = 1; page <= 50 && emails.size < want.size; page++) {
+      const { data } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+      for (const u of data?.users ?? []) if (want.has(u.id)) emails.set(u.id, u.email ?? null);
+      if (!data || data.users.length < 1000) break;
+    }
+  } else {
+    await Promise.all(
+      ids.map(async (id) => {
+        const { data } = await db.auth.admin.getUserById(id);
+        emails.set(id, data?.user?.email ?? null);
+      }),
+    );
+  }
   for (const x of m ?? []) {
     const list = out.get(x.workspace_id) ?? [];
     list.push({ email: emails.get(x.user_id) ?? null, role: x.role });

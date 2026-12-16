@@ -22,7 +22,9 @@ const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 /** True when the request carries `Authorization: Bearer <HUB_ADMIN_SECRET>` (constant-time compare). */
 export function hasAdminSecret(authorization: string | null, secret: string | undefined): boolean {
   if (!secret || secret.length < 32) return false;
-  const token = (authorization ?? "").replace(/^Bearer\s+/i, "");
+  const m = /^Bearer\s+(.+)$/i.exec(authorization ?? "");
+  if (!m) return false;
+  const token = m[1];
   const a = Buffer.from(token);
   const b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b);
