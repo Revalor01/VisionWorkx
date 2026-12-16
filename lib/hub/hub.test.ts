@@ -38,10 +38,10 @@ const listing = (over: Partial<HubListing> = {}): HubListing => ({
 });
 
 describe("host routing", () => {
-  it("defaults to hub.revalorllc.com and reads HUB_HOSTS", () => {
-    expect(hubHosts(undefined)).toEqual(["hub.revalorllc.com"]);
+  it("defaults to directory.revalorllc.com and reads HUB_HOSTS", () => {
+    expect(hubHosts(undefined)).toEqual(["directory.revalorllc.com"]);
     expect(hubHosts(" Hub.Example.com. , other.test ")).toEqual(["hub.example.com", "other.test"]);
-    expect(isHubHost("hub.revalorllc.com", hubHosts(undefined))).toBe(true);
+    expect(isHubHost("directory.revalorllc.com", hubHosts(undefined))).toBe(true);
     expect(isHubHost("vision-workx.vercel.app", hubHosts(undefined))).toBe(false);
     expect(isHubHost(null)).toBe(false);
   });
@@ -62,9 +62,9 @@ describe("host routing", () => {
   });
 
   it("canonical origin falls back on a bad value", () => {
-    expect(hubOrigin(undefined)).toBe("https://hub.revalorllc.com");
+    expect(hubOrigin(undefined)).toBe("https://directory.revalorllc.com");
     expect(hubOrigin("https://hub.example.com/")).toBe("https://hub.example.com");
-    expect(hubOrigin("javascript:alert(1)")).toBe("https://hub.revalorllc.com");
+    expect(hubOrigin("javascript:alert(1)")).toBe("https://directory.revalorllc.com");
     expect(hubUrl("/b/x", "https://h.test")).toBe("https://h.test/b/x");
     expect(hubUrl("/", "https://h.test")).toBe("https://h.test");
   });

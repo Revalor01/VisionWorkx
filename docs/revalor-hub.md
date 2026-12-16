@@ -15,7 +15,7 @@ view later, only through an admin API documented in `HUB_ADMIN_API.md` (Phase 3b
   JSON-LD (`jsonld.ts`), public reads (`data.ts`).
 
 ## Routing
-On a Hub host (`HUB_HOSTS`, default `hub.revalorllc.com`) middleware rewrites every path under
+On a Hub host (`HUB_HOSTS`, default `directory.revalorllc.com`) middleware rewrites every path under
 `/hub`, so that host can only serve Hub pages (anything else is the Hub 404). On the app host the
 same pages are at `/hub/...` — use that for previews. `/hub` is exempt from maintenance mode.
 
@@ -29,11 +29,13 @@ is off), `subdomain`, `custom_domain` or `theme`. Only the server (service role)
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |
 |---|---|---|
-| `HUB_HOSTS` | Vercel (vision-workx) | `hub.revalorllc.com` |
-| `HUB_ORIGIN` | Vercel (vision-workx) | `https://hub.revalorllc.com` (canonical URLs, sitemap, JSON-LD) |
+| `HUB_HOSTS` | Vercel (vision-workx) | `directory.revalorllc.com` |
+| `HUB_ORIGIN` | Vercel (vision-workx) | `https://directory.revalorllc.com` (canonical URLs, sitemap, JSON-LD) |
 
 ## DNS
-`hub.revalorllc.com`: CNAME to Vercel at SiteGround, then add the domain to the vision-workx
+(`hub.revalorllc.com` is taken: it is the Christian Friends Hub site, a separate Vercel project. Never move it.)
+
+`directory.revalorllc.com`: CNAME to Vercel at SiteGround, then add the domain to the vision-workx
 Vercel project (same as the other branded subdomains).
 
 ## Sample listings

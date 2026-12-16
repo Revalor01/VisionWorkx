@@ -40,7 +40,7 @@ describe("Revalor Hub host", () => {
     ["/api/admin/modules", "/hub/api/admin/modules"],
     ["/sitemap.xml", "/hub/sitemap.xml"],
   ])("serves %s on the Hub host from %s", async (path, internal) => {
-    const res = await middleware(req(`https://hub.revalorllc.com${path}`));
+    const res = await middleware(req(`https://directory.revalorllc.com${path}`));
     expect(res.headers.get("location")).toBeNull();
     expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe(internal);
   });
