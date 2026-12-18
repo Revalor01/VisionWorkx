@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCategories, getCategoryCounts, getFeatured, searchListings } from "@/lib/hub/data";
-import { HUB_DESCRIPTION, HUB_GET_LISTED_URL, HUB_NAME, HUB_REGION_LINE, HUB_TAGLINE } from "@/lib/hub/config";
+import { HUB_DESCRIPTION, HUB_NAME, HUB_REGION_LINE, HUB_TAGLINE } from "@/lib/hub/config";
 import { categoryTone, monogram } from "@/lib/hub/design";
 import { hubUrl } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
@@ -233,9 +233,9 @@ export default async function HubHome() {
             <h2>Own a local business?</h2>
             <p>Put your business in front of neighbors searching for exactly what you do.</p>
           </div>
-          <a href={HUB_GET_LISTED_URL} className="hub-btn hub-btn-pill btn">
+          <Link href={href("/get-listed")} className="hub-btn hub-btn-pill btn">
             Get your business listed
-          </a>
+          </Link>
         </div>
       </section>
     </>

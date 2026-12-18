@@ -52,6 +52,14 @@ columns. `lib/hub/profileModel.ts` works out links (tier-gated), hours, "open no
 of each stored section once, so the designs stay thin. Home search takes a service and a town and searches them together
 (`/search?q=…&town=…`); ZIP isn't searchable because the search index covers name, tagline, town, service area and about.
 
+## Get listed page
+
+`app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the
+enquiry email are all in `lib/hub/getListed.ts`; keep its prices in step with revalor-admin `/pricing`. The form is a server
+action (not an `/api` route) because the Hub host rewrites every path under `/hub`. Nothing is stored: the enquiry goes by
+Resend (`RESEND_API_KEY`) to admin@revalorllc.com, rate limited per IP, per email and overall with `vw_rate_check`, with a
+honeypot field.
+
 ## Client editor (Phase 3)
 - Owners sign in with the normal workspace login (password or emailed link) and see a **Hub listing** tab
   (`/workspace/<slug>/hub`, owners only, shown when the workspace has a listing). Editor: `components/hub/HubEditor.tsx`.

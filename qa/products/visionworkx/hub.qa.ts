@@ -60,6 +60,15 @@ qa({ id: "visionworkx/hub/town-search", area: "Revalor Hub", title: "Home search
   await expect(page.getByRole("heading", { level: 1 })).toContainText("plumber Dover");
 });
 
+qa({ id: "visionworkx/hub/get-listed", area: "Revalor Hub", title: "Get listed page shows plans and totals", mobile: true }, async ({ page }) => {
+  await page.goto("/hub/get-listed");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Get your business on Revalor Hub");
+  await page.getByTestId("plan-plus").getByRole("button").click();
+  await expect(page.getByTestId("gl-due")).toHaveText("$288");
+  await page.getByRole("button", { name: /^Yearly/ }).click();
+  await expect(page.getByTestId("gl-due")).toHaveText("$855");
+});
+
 qa({ id: "visionworkx/hub/draft-hidden", area: "Revalor Hub", title: "A draft listing is not public" }, async ({ page, qaWorkspace }) => {
   const slug = await addListing(qaWorkspace.id, "draft");
   const res = await page.goto(`/hub/b/${slug}`);

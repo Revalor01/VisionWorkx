@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
-import { HUB_DESCRIPTION, HUB_GET_LISTED_URL, HUB_NAME, HUB_TAGLINE } from "@/lib/hub/config";
+import { HUB_DESCRIPTION, HUB_NAME, HUB_TAGLINE } from "@/lib/hub/config";
 import { hubOrigin } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
 import { LogoMark } from "./_components/Icons";
@@ -37,9 +37,9 @@ export default async function HubLayout({ children }: { children: React.ReactNod
               <Link href={`${href("/search")}?veteran=1`}>Veteran-owned</Link>
               <Link href={href("/search")}>Browse</Link>
             </div>
-            <a href={HUB_GET_LISTED_URL} className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 44, padding: "0 20px", fontSize: 15 }}>
+            <Link href={href("/get-listed")} className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 44, padding: "0 20px", fontSize: 15 }}>
               Get listed
-            </a>
+            </Link>
           </div>
         </nav>
       </header>
@@ -66,7 +66,8 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           </div>
           <div className="hub-footer-col">
             <strong>For businesses</strong>
-            <a href={HUB_GET_LISTED_URL}>Get your business listed</a>
+            <Link href={href("/get-listed")}>Get your business listed</Link>
+            <Link href={`${href("/get-listed")}#plans`}>Pricing</Link>
           </div>
         </div>
         <div className="hub-footer-base">
