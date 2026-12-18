@@ -236,6 +236,9 @@ export default async function HubHome() {
           <Link href={href("/get-listed")} className="hub-btn hub-btn-pill btn">
             Get your business listed
           </Link>
+          <Link href={href("/microsite-vs-website")} className="hub-btn hub-btn-outline-light hub-btn-pill">
+            Microsite vs full website
+          </Link>
         </div>
       </section>
     </>

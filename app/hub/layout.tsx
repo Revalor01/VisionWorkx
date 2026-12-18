@@ -68,6 +68,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
             <strong>For businesses</strong>
             <Link href={href("/get-listed")}>Get your business listed</Link>
             <Link href={`${href("/get-listed")}#plans`}>Pricing</Link>
+            <Link href={href("/microsite-vs-website")}>Why a microsite</Link>
           </div>
         </div>
         <div className="hub-footer-base">
