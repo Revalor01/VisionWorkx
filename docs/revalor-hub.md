@@ -42,6 +42,16 @@ site is live). Only the server (service role) writes.
 - Samples: `scripts/hub-seed-samples.mjs --sites` gives the Microsite/Pro samples addresses
   (`test`, `firststate`, `bluehen`, `sunrise`).
 
+## Page designs (redesign, 2026-12)
+
+The public pages use one stylesheet, `app/hub/hub.css` (tokens and `hub-*` classes, scoped under `.hub-root`), and Red Hat
+fonts loaded in `app/hub/layout.tsx`. Each business page (`Profile.tsx`, also the editor preview) is one of four designs in
+`app/hub/_components/profile/`, chosen from the stored `template_key` by `pageDesign()` in `lib/hub/design.ts`:
+`trades` → Bold, `professional` → Professional, `food_retail` → Showcase, anything else → Classic. No new template keys or
+columns. `lib/hub/profileModel.ts` works out links (tier-gated), hours, "open now" (`HUB_TIME_ZONE`, Eastern) and the parts
+of each stored section once, so the designs stay thin. Home search takes a service and a town and searches them together
+(`/search?q=…&town=…`); ZIP isn't searchable because the search index covers name, tagline, town, service area and about.
+
 ## Client editor (Phase 3)
 - Owners sign in with the normal workspace login (password or emailed link) and see a **Hub listing** tab
   (`/workspace/<slug>/hub`, owners only, shown when the workspace has a listing). Editor: `components/hub/HubEditor.tsx`.

@@ -2,10 +2,14 @@
 
 export default function HubError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <div className="mx-auto max-w-xl px-4 py-20 text-center">
-      <h1 className="text-2xl font-semibold text-navy-dark">Something went wrong</h1>
-      <p className="mt-2 text-slate-600">We couldn&apos;t load the directory just now. Please try again.</p>
-      <button onClick={reset} className="mt-6 rounded-lg bg-navy px-5 py-2 font-semibold text-white hover:bg-navy-dark">
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "80px 16px", textAlign: "center" }}>
+      <h1 style={{ fontSize: 28, margin: 0, color: "#0b1f4b" }}>Something went wrong</h1>
+      <p style={{ marginTop: 8, color: "#46526f" }}>We couldn&apos;t load the directory just now. Please try again.</p>
+      <button
+        onClick={reset}
+        className="hub-btn hub-btn-navy"
+        style={{ marginTop: 24, border: 0, cursor: "pointer", background: "#0b1f4b", color: "#fff", minHeight: 48, padding: "0 24px", borderRadius: 12, font: "inherit", fontWeight: 600 }}
+      >
         Try again
       </button>
     </div>
