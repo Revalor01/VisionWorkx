@@ -1,8 +1,12 @@
+/* eslint-disable @next/next/no-img-element -- listing images are arbitrary https URLs the owner supplies */
 import Link from "next/link";
-import { displayAddress } from "@/lib/hub/format";
+import { bandColor, monogram, pageDesign } from "@/lib/hub/design";
+import { directionsHref, displayAddress, safeHttpUrl, telHref } from "@/lib/hub/format";
+import { can } from "@/lib/hub/tiers";
 import type { HubListingWithCategories } from "@/lib/hub/types";
 import { SampleBadge, VeteranBadge } from "./Badges";
 
+/** A business card for the home, category and search pages: band, badges, logo or monogram, Call and Directions. */
 export default function ListingCard({
   listing,
   href,
@@ -14,25 +18,52 @@ export default function ListingCard({
 }) {
   const where = displayAddress({ ...listing, show_address: false });
   const primary = listing.categories[0];
+  const hero = safeHttpUrl(listing.hero_url);
+  const logo = safeHttpUrl(listing.logo_url);
+  const tel = can(listing, "click_actions") ? telHref(listing.phone) : null;
+  const directions = can(listing, "click_actions") ? directionsHref(listing) : null;
+  const band = bandColor(pageDesign(listing.template_key));
   return (
-    <Link
-      href={href}
-      data-testid="hub-listing-card"
-      className="group flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-navy hover:shadow-md"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {highlight && (
-          <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-medium text-white">{highlight}</span>
-        )}
+    <article className="hub-card" data-testid="hub-listing-card">
+      <div
+        className="hub-card-band"
+        style={{ backgroundColor: band, backgroundImage: hero ? `linear-gradient(rgba(11,31,75,.35), rgba(11,31,75,.35)), url("${hero}")` : undefined }}
+      >
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {highlight && <span className="hub-badge hub-badge-white">{highlight}</span>}
+          {listing.is_sample && <SampleBadge />}
+        </div>
         {listing.veteran_owned && <VeteranBadge small />}
-        {listing.is_sample && <SampleBadge />}
+        <span className="hub-card-mono" aria-hidden={logo ? undefined : true}>
+          {logo ? <img src={logo} alt={`${listing.business_name} logo`} loading="lazy" /> : monogram(listing.business_name)}
+        </span>
       </div>
-      <h3 className="mt-3 text-lg font-semibold text-navy-dark group-hover:text-navy">{listing.business_name}</h3>
-      {listing.tagline && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{listing.tagline}</p>}
-      <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
-        {primary && <span>{primary.name}</span>}
-        {where && <span>{where}</span>}
+      <div className="hub-card-body">
+        <h3>
+          <Link href={href}>{listing.business_name}</Link>
+        </h3>
+        {listing.tagline && <p className="hub-card-desc">{listing.tagline}</p>}
+        <p className="hub-card-meta">
+          {primary && <span>{primary.name}</span>}
+          {where && <span>{primary ? "· " : ""}{where}</span>}
+        </p>
+        <div className="hub-card-actions">
+          {tel ? (
+            <a href={tel} className="call" aria-label={`Call ${listing.business_name}`}>
+              Call
+            </a>
+          ) : (
+            <Link href={href} className="view">
+              View
+            </Link>
+          )}
+          {directions && (
+            <a href={directions} className="dir" target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${listing.business_name}`}>
+              Directions
+            </a>
+          )}
+        </div>
       </div>
-    </Link>
+    </article>
   );
 }

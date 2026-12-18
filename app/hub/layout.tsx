@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
 import { HUB_DESCRIPTION, HUB_GET_LISTED_URL, HUB_NAME, HUB_TAGLINE } from "@/lib/hub/config";
 import { hubOrigin } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
+import { LogoMark } from "./_components/Icons";
+import "./hub.css";
+
+const display = Red_Hat_Display({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-hub-display", display: "swap" });
+const text = Red_Hat_Text({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-hub-text", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(hubOrigin()),
@@ -15,42 +21,56 @@ export const metadata: Metadata = {
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
   const href = await hubLinker();
   return (
-    <div className="flex min-h-screen flex-col bg-off-white text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link href={href("/")} className="flex items-baseline gap-2" data-testid="hub-home-link">
-            <span className="text-xl font-bold tracking-tight text-navy-dark">Revalor</span>
-            <span className="text-xl font-light tracking-tight text-amber-700">Hub</span>
+    <div className={`${display.variable} ${text.variable} hub-root`} style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <header className="hub-header hub-pad">
+        <nav className="hub-nav" aria-label="Main">
+          <Link href={href("/")} className="hub-logo" data-testid="hub-home-link">
+            <LogoMark />
+            <span style={{ color: "#fff", fontWeight: 800 }}>
+              Revalor <span style={{ fontWeight: 500, color: "#f0a37a" }}>Hub</span>
+            </span>
           </Link>
-          <nav className="flex items-center gap-4 text-sm">
-            <Link href={href("/search")} className="text-slate-700 hover:text-navy">
-              Browse
-            </Link>
-            <a
-              href={HUB_GET_LISTED_URL}
-              className="rounded-lg border border-navy px-3 py-1.5 font-medium text-navy hover:bg-navy hover:text-white"
-            >
+          <div className="hub-nav-right">
+            <div className="hub-navlinks">
+              <Link href={`${href("/")}#categories`}>Categories</Link>
+              <Link href={`${href("/")}#featured`}>Featured</Link>
+              <Link href={`${href("/search")}?veteran=1`}>Veteran-owned</Link>
+              <Link href={href("/search")}>Browse</Link>
+            </div>
+            <a href={HUB_GET_LISTED_URL} className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 44, padding: "0 20px", fontSize: 15 }}>
               Get listed
             </a>
-          </nav>
-        </div>
+          </div>
+        </nav>
       </header>
-      <main className="flex-1">{children}</main>
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-slate-500 sm:flex-row sm:justify-between">
-          <p>
-            {HUB_NAME} · A{" "}
-            <a href="https://revalorllc.com" className="underline hover:text-navy">
-              Revalor
-            </a>{" "}
-            company
-          </p>
-          <p>
-            Own a local business?{" "}
-            <a href={HUB_GET_LISTED_URL} className="font-medium text-navy hover:underline">
-              Get your business listed
-            </a>
-          </p>
+      <main style={{ flex: 1 }}>{children}</main>
+      <footer className="hub-footer">
+        <div className="hub-footer-grid">
+          <div className="hub-footer-brand">
+            <span style={{ fontFamily: "var(--hub-display)", fontWeight: 800, fontSize: 22, color: "#fff" }}>
+              Revalor <span style={{ fontWeight: 500, color: "#f0a37a" }}>Hub</span>
+            </span>
+            <p style={{ marginTop: 12, maxWidth: 340, fontSize: 15 }}>
+              A directory of local businesses. A{" "}
+              <a href="https://revalorllc.com" style={{ textDecoration: "underline" }}>
+                Revalor
+              </a>{" "}
+              company.
+            </p>
+          </div>
+          <div className="hub-footer-col">
+            <strong>Explore</strong>
+            <Link href={`${href("/")}#categories`}>Categories</Link>
+            <Link href={`${href("/")}#featured`}>Featured</Link>
+            <Link href={`${href("/search")}?veteran=1`}>Veteran-owned</Link>
+          </div>
+          <div className="hub-footer-col">
+            <strong>For businesses</strong>
+            <a href={HUB_GET_LISTED_URL}>Get your business listed</a>
+          </div>
+        </div>
+        <div className="hub-footer-base">
+          <span>© {new Date().getFullYear()} Revalor LLC</span>
         </div>
       </footer>
     </div>

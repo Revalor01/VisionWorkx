@@ -9,7 +9,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
-  const q = cleanQuery(sp.q);
+  const q = [cleanQuery(sp.q), cleanQuery(sp.town)].filter(Boolean).join(" ");
   const filtered = !!(q || sp.category || sp.veteran);
   return {
     title: q ? `Search: ${q}` : "Browse businesses",
@@ -21,7 +21,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function HubSearchPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const q = cleanQuery(sp.q);
+  // The home page's second box (town) is searched together with the first.
+  const q = [cleanQuery(sp.q), cleanQuery(sp.town)].filter(Boolean).join(" ").slice(0, 100);
   const veteran = sp.veteran === "1";
   const [categories, href] = await Promise.all([getCategories(), hubLinker()]);
   const categorySlug = typeof sp.category === "string" ? sp.category : "";
@@ -31,27 +32,31 @@ export default async function HubSearchPage({ searchParams }: Props) {
   const heading = q ? `Results for “${q}”` : category ? category.name : veteran ? "Veteran-owned businesses" : "All businesses";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-navy-dark">{heading}</h1>
-      <div className="mt-6 max-w-3xl">
-        <SearchForm action={href("/search")} q={q} categories={categories} category={category?.slug ?? ""} veteran={veteran} />
+    <>
+      <div className="hub-page-head">
+        <div className="hub-wrap">
+          <h1 className="hub-h2" style={{ fontSize: 36 }}>{heading}</h1>
+          <SearchForm action={href("/search")} q={q} categories={categories} category={category?.slug ?? ""} veteran={veteran} />
+        </div>
       </div>
-      <p className="mt-6 text-sm text-slate-500" data-testid="hub-result-count" aria-live="polite">
-        {listings.length === 1 ? "1 business" : `${listings.length} businesses`}
-      </p>
-      {listings.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
-          No businesses match that search. Try a different word or another category.
+      <div className="hub-section" style={{ paddingTop: 32 }}>
+        <div className="hub-wrap">
+        <p className="hub-note" style={{ fontSize: 14, marginBottom: 16 }} data-testid="hub-result-count" aria-live="polite">
+          {listings.length === 1 ? "1 business" : `${listings.length} businesses`}
         </p>
-      ) : (
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="hub-results">
-          {listings.map((l) => (
-            <li key={l.workspace_id}>
-              <ListingCard listing={l} href={href(`/b/${l.slug}`)} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        {listings.length === 0 ? (
+          <p className="hub-empty">No businesses match that search. Try a different word or another category.</p>
+        ) : (
+          <ul className="hub-cards" data-testid="hub-results">
+            {listings.map((l) => (
+              <li key={l.workspace_id}>
+                <ListingCard listing={l} href={href(`/b/${l.slug}`)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        </div>
+      </div>
+    </>
   );
 }

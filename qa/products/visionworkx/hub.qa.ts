@@ -42,6 +42,24 @@ qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profi
   expect(business?.openingHoursSpecification?.[0]?.opens).toBe("08:00");
 });
 
+qa({ id: "visionworkx/hub/designs", area: "Revalor Hub", title: "Each stored template shows its page design" }, async ({ page, qaWorkspace }) => {
+  // trades -> Bold, professional -> Professional, food_retail -> Showcase. Unknown keys fall back to Classic (covered by unit tests).
+  const slug = await addListing(qaWorkspace.id, "active", { template_key: "professional" });
+  await page.goto(`/hub/b/${slug}`);
+  await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "professional");
+  await expect(page.getByRole("heading", { level: 1, name: "QA Hub active" })).toBeVisible();
+});
+
+qa({ id: "visionworkx/hub/town-search", area: "Revalor Hub", title: "Home search box takes a service and a town", mobile: true }, async ({ page }) => {
+  await page.goto("/hub");
+  await page.getByLabel("Service or business").fill("plumber");
+  await page.getByLabel("Town").fill("Dover");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/q=plumber/);
+  await expect(page).toHaveURL(/town=Dover/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("plumber Dover");
+});
+
 qa({ id: "visionworkx/hub/draft-hidden", area: "Revalor Hub", title: "A draft listing is not public" }, async ({ page, qaWorkspace }) => {
   const slug = await addListing(qaWorkspace.id, "draft");
   const res = await page.goto(`/hub/b/${slug}`);
