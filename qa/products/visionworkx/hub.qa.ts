@@ -69,6 +69,15 @@ qa({ id: "visionworkx/hub/get-listed", area: "Revalor Hub", title: "Get listed p
   await expect(page.getByTestId("gl-due")).toHaveText("$855");
 });
 
+qa({ id: "visionworkx/hub/microsite-vs-website", area: "Revalor Hub", title: "Microsite vs website page compares costs from live prices", mobile: true }, async ({ page }) => {
+  await page.goto("/hub/microsite-vs-website");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("fraction of what a full website costs");
+  await expect(page.getByTestId("mv-hero-hub")).toHaveText("$348");
+  await expect(page.getByTestId("mv-save")).toContainText("$1,512");
+  await page.getByRole("button", { name: "Over 3 years" }).click();
+  await expect(page.getByTestId("mv-save")).toContainText("$1,536");
+});
+
 qa({ id: "visionworkx/hub/draft-hidden", area: "Revalor Hub", title: "A draft listing is not public" }, async ({ page, qaWorkspace }) => {
   const slug = await addListing(qaWorkspace.id, "draft");
   const res = await page.goto(`/hub/b/${slug}`);

@@ -60,6 +60,13 @@ action (not an `/api` route) because the Hub host rewrites every path under `/hu
 Resend (`RESEND_API_KEY`) to admin@revalorllc.com, rate limited per IP, per email and overall with `vw_rate_check`, with a
 honeypot field.
 
+## Microsite vs website page
+
+`app/hub/microsite-vs-website/`. All figures are in `lib/hub/compare.ts`: Hub Page cost is computed from `PLANS` in `getListed.ts`
+(monthly billing, no setup fee); the full-website figures ($1,500 freelancer, $5,000 agency, $30/mo upkeep) are fixed low-end
+published numbers with the sources footer kept on the page. Hub Plus is deliberately not charted: at $89/mo plus setup it costs
+more than a freelancer site over 3 years, so the comparison is Hub Page only.
+
 ## Client editor (Phase 3)
 - Owners sign in with the normal workspace login (password or emailed link) and see a **Hub listing** tab
   (`/workspace/<slug>/hub`, owners only, shown when the workspace has a listing). Editor: `components/hub/HubEditor.tsx`.

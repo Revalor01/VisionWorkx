@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 
 export default async function GetListedPage() {
   const href = await hubLinker();
-  return <GetListedClient directoryHref={href("/")} />;
+  return <GetListedClient directoryHref={href("/")} compareHref={href("/microsite-vs-website")} />;
 }

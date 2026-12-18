@@ -10,7 +10,7 @@ import { submitEnquiry } from "./actions";
 const STORE = "hub-get-listed-v1";
 const STEPS = ["Choose a plan", "Gather your checklist", "Send it to us", "Approve and go live"];
 
-export default function GetListedClient({ directoryHref }: { directoryHref: string }) {
+export default function GetListedClient({ directoryHref, compareHref }: { directoryHref: string; compareHref: string }) {
   const [planId, setPlanId] = useState<PlanId>("page");
   const [billing, setBilling] = useState<Billing>("monthly");
   const [addonId, setAddonId] = useState<AddonId>("none");
@@ -76,7 +76,7 @@ export default function GetListedClient({ directoryHref }: { directoryHref: stri
         <div className="hub-wrap">
           <a href={directoryHref} className="gl-back">← Back to the directory</a>
           <h1>Get your business on Revalor Hub</h1>
-          <p>Pick a plan, gather what’s on the checklist, and send it to us. We build your listing and microsite for you.</p>
+          <p>Pick a plan, gather what’s on the checklist, and send it to us. We build your listing and microsite for you.{" "}<a href={compareHref} className="gl-compare">Microsite or full website? Compare →</a></p>
           <ol className="gl-steps">
             {STEPS.map((s, i) => (
               <li key={s}><span>{i + 1}</span>{s}</li>
