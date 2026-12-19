@@ -2,14 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
 
 const inserts: unknown[] = [];
+const signups: unknown[] = [];
 let insertError: { message: string } | null = null;
 let configured = true;
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9", "user-agent": "vitest" }) }));
 vi.mock("@/lib/modules/supabase", () => ({
   modulesConfigured: () => configured,
   modulesServiceClient: () => ({
     rpc: async () => ({ data: true }),
-    from: () => ({ insert: async (row: unknown) => { if (!insertError) inserts.push(row); return { error: insertError }; } }),
+    from: (table: string) => ({
+      insert: (row: unknown) => {
+        if (!insertError) (table === "vw_hub_signups" ? signups : inserts).push(row);
+        return { select: () => ({ single: async () => (insertError ? { data: null, error: insertError } : { data: { id: `${table}-id` }, error: null }) }) };
+      },
+    }),
   }),
 }));
 
@@ -22,7 +29,7 @@ const base = {
 const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
 
 beforeEach(() => {
-  inserts.length = 0; insertError = null; configured = true; fetchMock.mockClear();
+  inserts.length = 0; signups.length = 0; insertError = null; configured = true; fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   process.env.RESEND_API_KEY = "test-key";
 });
@@ -44,6 +51,8 @@ describe("submitEnquiry clickwrap", () => {
     expect(r).toEqual({ ok: true });
     expect(inserts).toHaveLength(1);
     expect(inserts[0]).toMatchObject({ email: "sam@example.com", terms_version: CURRENT_TERMS_VERSION, tier: "page", billing_period: "monthly", minimum_term_months: 3, ip_address: "203.0.113.9", user_agent: "vitest", source: "signup" });
+    expect(signups).toHaveLength(1);
+    expect(signups[0]).toMatchObject({ email: "sam@example.com", tier: "page", billing: "monthly", acceptance_id: "vw_hub_terms_acceptances-id" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it("fails the whole signup, and sends no email, when the acceptance row can't be written", async () => {

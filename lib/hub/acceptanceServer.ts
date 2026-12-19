@@ -51,11 +51,12 @@ export function acceptanceRow(i: AcceptanceInput) {
   };
 }
 
-/** Inserts the row. Throws when it can't be written, so the caller fails the whole signup. */
-export async function recordAcceptance(i: AcceptanceInput): Promise<void> {
+/** Inserts the row and returns its id. Throws when it can't be written, so the caller fails the whole signup. */
+export async function recordAcceptance(i: AcceptanceInput): Promise<string> {
   const row = acceptanceRow(i);
-  const { error } = await modulesServiceClient().from("vw_hub_terms_acceptances").insert(row);
-  if (error) throw new Error(`terms acceptance not saved: ${error.message}`);
+  const { data, error } = await modulesServiceClient().from("vw_hub_terms_acceptances").insert(row).select("id").single();
+  if (error || !data) throw new Error(`terms acceptance not saved: ${error?.message ?? "no row returned"}`);
+  return data.id as string;
 }
 
 /** First usable address from x-forwarded-for; null when it isn't an IP (the column is inet). */

@@ -7,6 +7,9 @@ import { TEMPLATES } from "@/lib/hub/templates";
 import { can, sectionAllowed, TIER_LABELS } from "@/lib/hub/tiers";
 import { SECTION_TYPES } from "@/lib/hub/editor";
 import HubEditor from "@/components/hub/HubEditor";
+import HubPlanPanel from "@/components/hub/HubPlanPanel";
+import { planById } from "@/lib/hub/getListed";
+import { getSignupForWorkspace, previewCancel } from "@/lib/hub/signupServer";
 
 export const metadata = { title: "Hub listing — VisionWorkx" };
 
@@ -24,7 +27,20 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
     );
   }
   const hasSite = can(state.tier, "microsite") && !!state.subdomain;
+  const signup = await getSignupForWorkspace(workspace.id);
+  const cancel = signup ? previewCancel(signup) : null;
   return (
+    <>
+      {signup ? (
+        <HubPlanPanel
+          slug={workspace.slug}
+          tierLabel={planById(signup.tier)?.name ?? TIER_LABELS[state.tier]}
+          billing={signup.billing}
+          status={signup.status}
+          endsAt={signup.ends_at}
+          initial={cancel && { kind: cancel.kind, charge: cancel.kind === "minimum_term" ? cancel.charge : 0, message: cancel.message }}
+        />
+      ) : null}
     <HubEditor
       slug={workspace.slug}
       tierLabel={TIER_LABELS[state.tier]}
@@ -42,5 +58,6 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
       }))}
       liveUrls={{ profile: hubUrl(`/b/${state.slug}`), site: hasSite ? siteOrigin(state.subdomain!) : null }}
     />
+    </>
   );
 }
