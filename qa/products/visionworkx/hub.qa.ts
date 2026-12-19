@@ -207,3 +207,26 @@ qa({ id: "visionworkx/hub/editor-checks", area: "Revalor Hub", title: "The edito
     await other.cleanup();
   }
 });
+
+qa({ id: "visionworkx/hub/terms-clickwrap", area: "Revalor Hub", title: "Get listed needs the Terms box ticked; legal pages are published", mobile: true }, async ({ page }) => {
+  await page.goto("/hub/get-listed");
+  const send = page.getByRole("button", { name: "Send to Revalor" });
+  const box = page.getByLabel(/I have read and agree to the/);
+  await expect(box).not.toBeChecked();
+  await expect(send).toBeDisabled();
+  await expect(page.getByTestId("gl-minimum")).toContainText("3-month minimum");
+  await box.check();
+  await expect(send).toBeEnabled();
+  // Changing the plan clears the agreement: it was given for a different order.
+  await page.getByTestId("plan-plus").getByRole("button").click();
+  await expect(box).not.toBeChecked();
+  await expect(send).toBeDisabled();
+  await page.getByRole("button", { name: /^Yearly/ }).click();
+  await expect(page.getByTestId("gl-minimum")).toHaveCount(0);
+  for (const path of ["/hub/terms", "/hub/terms/2026-12-19", "/hub/privacy", "/hub/prohibited-businesses"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("legal-body")).toBeVisible();
+  }
+  await page.goto("/hub/terms/1999-01-01");
+  await expect(page.getByTestId("legal-body")).toHaveCount(0);
+});

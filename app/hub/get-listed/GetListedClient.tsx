@@ -5,12 +5,16 @@ import {
   ADDONS, ADDON_TRIAL_DAYS, PLANS, addonAllowed, addonById, addonPrice, dueAtLaunch, planById, planPrice, setupDue, usd, visibleChecklist,
   type AddonId, type Billing, type PlanId,
 } from "@/lib/hub/getListed";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
+import { orderFacts, orderSummary } from "@/lib/hub/terms";
 import { submitEnquiry } from "./actions";
 
 const STORE = "hub-get-listed-v1";
 const STEPS = ["Choose a plan", "Gather your checklist", "Send it to us", "Approve and go live"];
 
-export default function GetListedClient({ directoryHref, compareHref }: { directoryHref: string; compareHref: string }) {
+export interface LegalHrefs { terms: string; privacy: string; prohibited: string }
+
+export default function GetListedClient({ directoryHref, compareHref, legal }: { directoryHref: string; compareHref: string; legal: LegalHrefs }) {
   const [planId, setPlanId] = useState<PlanId>("page");
   const [billing, setBilling] = useState<Billing>("monthly");
   const [addonId, setAddonId] = useState<AddonId>("none");
@@ -18,6 +22,8 @@ export default function GetListedClient({ directoryHref, compareHref }: { direct
   const [form, setForm] = useState({ name: "", business: "", email: "", phone: "", company_url: "" });
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  // Agreement is tied to the plan and billing it was given for: change either and the box clears.
+  const [agreedFor, setAgreedFor] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [pending, start] = useTransition();
 
@@ -57,12 +63,16 @@ export default function GetListedClient({ directoryHref, compareHref }: { direct
     return out;
   }, [items]);
   const per = yearly ? "/yr" : "/mo";
+  const agreeKey = `${plan.id}:${bill}`;
+  const agreed = agreedFor === agreeKey;
+  const facts = useMemo(() => (loaded ? orderFacts(plan, bill, new Date()) : null), [loaded, plan, bill]);
+  const summary = facts ? orderSummary(plan, facts) : null;
 
   function send(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     start(async () => {
-      const res = await submitEnquiry({ ...form, plan: plan.id, billing: bill, addon: addon.id, ready: items.filter((i) => checks[i.id]).map((i) => i.id) });
+      const res = await submitEnquiry({ ...form, plan: plan.id, billing: bill, addon: addon.id, acceptedTerms: agreed, termsVersion: CURRENT_TERMS_VERSION, privacyVersion: CURRENT_PRIVACY_VERSION, ready: items.filter((i) => checks[i.id]).map((i) => i.id) });
       if (res.ok) {
         setSent(true);
         try { localStorage.removeItem(STORE); } catch {}
@@ -211,7 +221,32 @@ export default function GetListedClient({ directoryHref, compareHref }: { direct
                 <label>Phone (optional)<input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
                 <input type="text" name="company_url" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.company_url} onChange={(e) => setForm({ ...form, company_url: e.target.value })} className="gl-hp" />
                 {error ? <p className="gl-error" role="alert">{error}</p> : null}
-                <button type="submit" disabled={pending} className="hub-btn hub-btn-copper">{pending ? "Sending…" : "Send to Revalor"}</button>
+                <div className="gl-agree" data-testid="gl-agree">
+                  {summary ? (
+                    <div className="gl-order" data-testid="gl-order">
+                      <h5>Order summary</h5>
+                      <dl>
+                        {summary.lines.map((l) => (
+                          <div key={l.label}><dt>{l.label}</dt><dd>{l.value}</dd></div>
+                        ))}
+                      </dl>
+                      {summary.renewal ? <p>{summary.renewal}</p> : null}
+                      {summary.minimum ? <p><strong data-testid="gl-minimum">{summary.minimum}</strong></p> : null}
+                    </div>
+                  ) : null}
+                  <label className="gl-check" htmlFor="gl-terms">
+                    <input id="gl-terms" type="checkbox" checked={agreed} onChange={(e) => setAgreedFor(e.target.checked ? agreeKey : "")} />
+                    <span>
+                      I have read and agree to the{" "}
+                      <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a> and{" "}
+                      <a href={legal.privacy} target="_blank" rel="noopener noreferrer">Privacy Policy</a>, including the{" "}
+                      <strong>automatic renewal</strong>, <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong>, and{" "}
+                      <strong>binding arbitration and class-action waiver</strong>. The Terms include our{" "}
+                      <a href={legal.prohibited} target="_blank" rel="noopener noreferrer">Prohibited Businesses Policy</a>.
+                    </span>
+                  </label>
+                </div>
+                <button type="submit" disabled={pending || !agreed} className="hub-btn hub-btn-copper">{pending ? "Sending…" : "Send to Revalor"}</button>
               </form>
             )}
           </aside>

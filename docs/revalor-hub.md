@@ -52,6 +52,15 @@ columns. `lib/hub/profileModel.ts` works out links (tier-gated), hours, "open no
 of each stored section once, so the designs stay thin. Home search takes a service and a town and searches them together
 (`/search?q=…&town=…`); ZIP isn't searchable because the search index covers name, tagline, town, service area and about.
 
+## Terms, Privacy and the signup agreement (clickwrap)
+
+- **Pages:** `/terms`, `/privacy` and `/prohibited-businesses` (`/hub/...` on the app host). Every published version stays at `/terms/<version>` and `/privacy/<version>`. Text lives in `lib/hub/legal/*-<version>.ts` (a version is never edited once live: add a file, register it in `lib/hub/legal/index.ts`, bump `CURRENT_*`). Linked from the Hub footer and the signup checkbox.
+- **Placeholders:** `scripts/check-legal.mjs` runs before every build and fails a **production** build (`VERCEL_ENV=production`, or `LEGAL_STRICT=1`) while any `[ALL CAPS]` placeholder (today `[MAILING ADDRESS]`) is in the legal text. Previews and local builds only warn. Replace it in all three files, then merge.
+- **Signup (`/get-listed`):** an unchecked box above the button, an order summary (plan, billing, price, setup, first renewal, auto-renew and refund line, and for monthly paid plans a bold 3-month-minimum line with the date and the most they could owe). The button stays disabled until the box is ticked; changing plan or billing clears it. The server action rejects a missing `acceptedTerms` or a stale `termsVersion`/`privacyVersion`.
+- **Proof:** table `vw_hub_terms_acceptances` in the **modules** project (migration `supabase-modules/migrations/20261219000016_vw_hub_terms_acceptances.sql`): version, SHA-256 of the exact text, privacy version, time, IP, browser, plan, price and setup shown, minimum term, refund window, the checkbox words, and source. Append-only (a trigger refuses UPDATE, DELETE, TRUNCATE); RLS on with no policies. The row is written before anything is emailed; if it fails, the signup fails.
+- **Receipt:** the customer is emailed the plan, price, renewal, a link to the exact Terms version, and the refund and cancel lines.
+- **Not built yet (Parts 2 and 3):** accounts, Stripe subscriptions, online cancel, the 48-hour refund and minimum-term charge, `build_started_at`, reacceptance on Terms changes, the yearly renewal reminder and the chargeback evidence export. Today a signup is an enquiry, so no payment is taken.
+
 ## Get listed page
 
 `app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the
