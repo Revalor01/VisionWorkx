@@ -3,11 +3,16 @@
 import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { modulesConfigured, modulesServiceClient } from "@/lib/modules/supabase";
-import { enquiryEmail, parseEnquiry } from "@/lib/hub/getListed";
+import { enquiryEmail, parseEnquiry, planById } from "@/lib/hub/getListed";
+import { clientIp, recordAcceptance } from "@/lib/hub/acceptanceServer";
+import { hubUrl } from "@/lib/hub/host";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
+import { checkAcceptance, confirmationEmail, orderFacts } from "@/lib/hub/terms";
 
 // Get listed enquiry. A server action (not an /api route) so it works on the Hub host,
-// where every path is rewritten under /hub. Nothing is stored: the enquiry is emailed
-// to the Revalor team, so a failed send is reported to the visitor.
+// where every path is rewritten under /hub. The enquiry itself is emailed to the Revalor team
+// (a failed send is reported to the visitor). The only thing stored is the proof that the
+// customer agreed to the Terms: if that row can't be written, nothing is sent and the signup fails.
 
 const TEAM_EMAIL = "admin@revalorllc.com";
 export type EnquiryResult = { ok: true } | { ok: false; error: string };
@@ -21,8 +26,12 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
   if (!parsed.ok) return parsed;
   const e = parsed.value;
 
+  // Clickwrap: the box must be ticked and the version current. Checked on the server, never trusted from the page.
+  const accepted = checkAcceptance(raw);
+  if (!accepted.ok) return accepted;
+
+  const h = await headers();
   if (modulesConfigured()) {
-    const h = await headers();
     const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
     const salt = process.env.MODULES_SUPABASE_SERVICE_ROLE_KEY?.slice(-24) ?? "vw";
     const ipKey = createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 32);
@@ -39,6 +48,16 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
     } catch {
       // Rate limiting is best effort; don't block a real enquiry on it.
     }
+  }
+
+  // Proof of agreement first. No row, no signup.
+  const acceptedAt = new Date();
+  try {
+    if (!modulesConfigured()) throw new Error("modules database not configured");
+    await recordAcceptance({ email: e.email, tier: e.plan, billing: e.billing, ip: clientIp(h.get("x-forwarded-for")), userAgent: h.get("user-agent"), now: acceptedAt });
+  } catch (err) {
+    console.error("[hub/get-listed] acceptance", err instanceof Error ? err.message : err);
+    return { ok: false, error: "We couldn’t record your agreement just now, so nothing was sent. Please try again, or email admin@revalorllc.com." };
   }
 
   const key = process.env.RESEND_API_KEY;
@@ -62,6 +81,26 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
     }
   } catch {
     return { ok: false, error: "We couldn’t send that right now. Please try again, or email admin@revalorllc.com." };
+  }
+  // Receipt for the customer (best effort: the agreement is already recorded and the team has the enquiry).
+  try {
+    const plan = planById(e.plan)!;
+    const receipt = confirmationEmail({
+      name: e.name,
+      plan,
+      facts: orderFacts(plan, e.billing, acceptedAt),
+      acceptedAt,
+      termsVersion: CURRENT_TERMS_VERSION,
+      termsUrl: hubUrl(`/terms/${CURRENT_TERMS_VERSION}`),
+      privacyUrl: hubUrl(`/privacy/${CURRENT_PRIVACY_VERSION}`),
+    });
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: "Revalor Hub <hub@notify.revalorllc.com>", to: [e.email], reply_to: "info@revalorllc.com", subject: receipt.subject, text: receipt.text }),
+    });
+  } catch (err) {
+    console.error("[hub/get-listed] receipt", err instanceof Error ? err.message : err);
   }
   return { ok: true };
 }
