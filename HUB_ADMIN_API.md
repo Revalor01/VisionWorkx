@@ -188,3 +188,15 @@ curl -s https://vision-workx.vercel.app/api/admin/hub/categories -H "Authorizati
 
 Code: `app/api/admin/hub/*`, checks in `lib/hub/admin.ts`, tests in `lib/hub/admin.test.ts` and
 `qa/products/visionworkx/hub-admin.qa.ts`.
+
+## Signups (paid customers)
+
+### `GET /signups?status=`
+Enquiries and customers, newest first. `status`: `enquiry` · `approved` · `active` · `canceling` · `ended` · `refunded` · `declined`.
+Each row has the plan (`tier`, `billing`), contact details, `signup_at` (payment time), `build_started_at`, `minimum_term_ends`, `ends_at`,
+`workspace_id`, `charge_log` (every refund or minimum-term charge made) and, while `approved`, `pay_url`. Personal data: staff only.
+
+### `PATCH /signups/<id>`
+`{ "action": "approve" }` emails the customer their payment link and returns `{ pay_url, emailed }`. Not for `listing` (free).
+`{ "action": "decline" }` closes an enquiry. `{ "action": "start_build" }` stamps `build_started_at` on an `active` signup: from then on the
+48-hour refund no longer applies, so call it when work really starts. `409` when the signup isn't in a state that allows it.

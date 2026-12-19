@@ -61,6 +61,20 @@ of each stored section once, so the designs stay thin. Home search takes a servi
 - **Receipt:** the customer is emailed the plan, price, renewal, a link to the exact Terms version, and the refund and cancel lines.
 - **Not built yet (Parts 2 and 3):** accounts, Stripe subscriptions, online cancel, the 48-hour refund and minimum-term charge, `build_started_at`, reacceptance on Terms changes, the yearly renewal reminder and the chargeback evidence export. Today a signup is an enquiry, so no payment is taken.
 
+## Paid signups, cancel and refunds (Part 2)
+
+Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> Revalor **approves** it (`PATCH /api/admin/hub/signups/<id> {"action":"approve"}`, which emails the customer a payment link `/pay/<token>`) -> the customer re-confirms the Terms and pays on Stripe Checkout -> the webhook marks it `active`, stamps `signup_at`, and creates the customer's workspace + draft listing and invites them as owner (the same `createTenant` the admin API uses).
+
+- **Admin API** (`HUB_ADMIN_API.md`): `GET /signups`, `PATCH /signups/<id>` with `approve`, `decline`, `start_build`. **Start build** sets `build_started_at`; after that the 48-hour refund no longer applies. (A button in revalor-admin is a follow-up.)
+- **Cancel:** owners see a **Your plan** card on the workspace Hub tab with a Cancel plan button. It shows the exact amount first and re-checks it on confirm (if it changed, nothing happens until they confirm again).
+  - Inside 48 hours and `build_started_at` empty: the subscription is cancelled at once and the first payment (setup fee included) is refunded in full through Stripe. No minimum term. The site is unpublished.
+  - Monthly Page/Plus/Pro before `signup_at + 3 months`: the remaining whole months (monthly price x months left after the current one) are charged to the card on file, then the plan ends at the close of the current period. If the card declines, the plan is **not** cancelled.
+  - Yearly plans and anything past the minimum term: the plan ends at the close of the period, no charge.
+  - Every refund and charge is appended to the row's `charge_log`, and the customer and Revalor get an email. If the automatic refund fails, Revalor gets an ACTION email to refund by hand.
+- **Config:** `MIN_TERM_MONTHS` (3) and `REFUND_WINDOW_HOURS` (48) in `lib/hub/terms.ts`; they are also stored on each acceptance row.
+- **Stripe setup (you create these; nothing sells until the env vars are set).** One product per plan with a monthly and a yearly recurring price, plus a one-time $199 setup price. Env vars on the VisionWorkx Vercel project: `STRIPE_HUB_PAGE_MONTHLY_PRICE_ID` ($29), `STRIPE_HUB_PAGE_YEARLY_PRICE_ID` ($279), `STRIPE_HUB_PLUS_MONTHLY_PRICE_ID` ($89), `STRIPE_HUB_PLUS_YEARLY_PRICE_ID` ($855), `STRIPE_HUB_PRO_MONTHLY_PRICE_ID` ($159), `STRIPE_HUB_PRO_YEARLY_PRICE_ID` ($1,525), `STRIPE_HUB_SETUP_PRICE_ID` ($199 one-time). The existing Stripe webhook already receives `checkout.session.completed` and `customer.subscription.*`; Hub events are recognised by `metadata.vw_hub_signup_id`, so they never touch Modules billing.
+- **Not built yet (Part 3):** reacceptance on Terms changes, the yearly renewal reminder email, the chargeback evidence export, and the revalor-admin screens for approve / Start build.
+
 ## Get listed page
 
 `app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the

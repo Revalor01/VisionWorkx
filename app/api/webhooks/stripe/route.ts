@@ -6,6 +6,7 @@ import { confirmGuidedSession } from "@/lib/apps/guidedSession";
 import { sendBillingEmail, lookupUserEmails } from "@/lib/billing/notify";
 import type { Plan, SubscriptionStatus } from "@/lib/database.types";
 import { legacyStarterPriceIds, syncWorkspaceSubscription } from "@/lib/modules/billing";
+import { completeHubCheckout, syncHubSubscription } from "@/lib/hub/signupServer";
 import { markSubmissionPaid, syncConnectAccount as syncWorkspaceConnectAccount } from "@/lib/modules/connect";
 
 // Stripe uses "canceled"; our schema uses "cancelled"
@@ -74,6 +75,11 @@ export async function POST(req: NextRequest) {
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
+      // Revalor Hub paid signup (see lib/hub/signupServer.ts).
+      if (session.metadata?.vw_hub_signup_id) {
+        await completeHubCheckout(session);
+        return NextResponse.json({ received: true });
+      }
       if (session.metadata?.vw_workspace_id && typeof session.subscription === "string") {
         const sub = await stripe.subscriptions.retrieve(session.subscription);
         await syncWorkspaceSubscription(sub);
@@ -93,6 +99,10 @@ export async function POST(req: NextRequest) {
       event.type === "customer.subscription.deleted"
     ) {
       const sub = event.data.object as Stripe.Subscription;
+      if (sub.metadata?.vw_hub_signup_id) {
+        await syncHubSubscription(sub);
+        return NextResponse.json({ received: true });
+      }
       if (sub.metadata?.vw_workspace_id) {
         await syncWorkspaceSubscription(sub);
         return NextResponse.json({ received: true });
