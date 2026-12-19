@@ -1,5 +1,5 @@
 // Published text, version 2026-12-19. NEVER edit a version that has gone live: add a new file and a new version instead.
-// Until launch the only open placeholder is [MAILING ADDRESS] (scripts/check-legal.mjs blocks a production build while it is here).
+// No open placeholders. scripts/check-legal.mjs blocks a production build if one is added.
 export const TERMS_2026_12_19 = `# Revalor Hub Terms of Service
 
 **Last updated:** December 19, 2026 · **Version:** 2026-12-19
@@ -130,7 +130,7 @@ These Terms are governed by the laws of the State of Delaware, without regard to
 
 19.7 **Independent parties.** You and Revalor are independent contractors. These Terms do not create a partnership, agency, or employment relationship.
 
-19.8 **Notices.** We may send you notices at your account email. You must send notices to us at info@revalorllc.com (subject line "Legal Notice") and Revalor LLC, [MAILING ADDRESS].
+19.8 **Notices.** We may send you notices at your account email. You must send notices to us at info@revalorllc.com (subject line "Legal Notice") and Revalor LLC, Stephen Williams, 600 N Broad Street, Suite 5 #3922, Middletown, DE 19709.
 
-19.9 **Contact.** Revalor LLC · [MAILING ADDRESS] · info@revalorllc.com
+19.9 **Contact.** Revalor LLC · Stephen Williams, 600 N Broad Street, Suite 5 #3922, Middletown, DE 19709 · info@revalorllc.com
 `;

@@ -91,9 +91,9 @@ describe("legal text", () => {
     expect(legalText("terms", "__proto__")).toBeNull();
     expect(placeholders("see [Privacy Policy](/privacy) and [MAILING ADDRESS]")).toEqual(["[MAILING ADDRESS]"]);
   });
-  it("only [MAILING ADDRESS] is still open", () => {
+  it("no placeholders are open", () => {
     for (const k of ["terms", "privacy", "prohibited"] as const) {
-      const open = placeholders(legalText(k, "2026-12-19")!).filter((p) => p !== "[MAILING ADDRESS]");
+      const open = placeholders(legalText(k, "2026-12-19")!);
       expect(open, k).toEqual([]);
     }
   });

@@ -1,5 +1,5 @@
 // Published text, version 2026-12-19. NEVER edit a version that has gone live: add a new file and a new version instead.
-// Until launch the only open placeholder is [MAILING ADDRESS] (scripts/check-legal.mjs blocks a production build while it is here).
+// No open placeholders. scripts/check-legal.mjs blocks a production build if one is added.
 export const PRIVACY_2026_12_19 = `# Revalor Privacy Policy
 
 **Last updated:** December 19, 2026 · **Version:** 2026-12-19
@@ -79,6 +79,6 @@ We may update this policy. If we make material changes, we will notify you by em
 
 ## 13. Contact us
 Revalor LLC
-[MAILING ADDRESS]
+Stephen Williams, 600 N Broad Street, Suite 5 #3922, Middletown, DE 19709
 Email: info@revalorllc.com
 `;

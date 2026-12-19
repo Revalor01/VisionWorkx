@@ -1,5 +1,5 @@
 // Published text, version 2026-12-19. NEVER edit a version that has gone live: add a new file and a new version instead.
-// Until launch the only open placeholder is [MAILING ADDRESS] (scripts/check-legal.mjs blocks a production build while it is here).
+// Placeholders: none open. scripts/check-legal.mjs blocks a production build if one is added.
 export const PROHIBITED_2026_12_19 = `# Revalor Prohibited Businesses Policy
 
 **Last updated:** December 19, 2026
