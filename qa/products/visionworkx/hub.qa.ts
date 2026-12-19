@@ -230,3 +230,8 @@ qa({ id: "visionworkx/hub/terms-clickwrap", area: "Revalor Hub", title: "Get lis
   await page.goto("/hub/terms/1999-01-01");
   await expect(page.getByTestId("legal-body")).toHaveCount(0);
 });
+
+qa({ id: "visionworkx/hub/pay-unknown-token", area: "Revalor Hub", title: "A made-up payment link shows not found" }, async ({ page }) => {
+  const res = await page.goto("/hub/pay/not-a-real-token-0000000000000000");
+  expect(res?.status()).toBe(404);
+});

@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { modulesServiceClient } from "@/lib/modules/supabase";
-import { inviteMember } from "@/lib/modules/invite";
 import { parseCreate, STATUSES, TIERS } from "@/lib/hub/admin";
-import { bad, hubAdminGate, ok } from "@/lib/hub/adminServer";
+import { bad, createTenant, hubAdminGate, ok } from "@/lib/hub/adminServer";
 import { categoriesByWorkspace, getTenant, leadCounts, links, membersByWorkspace, TENANT_COLUMNS, testWorkspaceIds, type TenantRow } from "@/lib/hub/adminData";
 import type { HubStatus, HubTier } from "@/lib/hub/types";
 
@@ -70,60 +69,9 @@ export async function POST(req: NextRequest) {
   if (!p.ok) return bad(p.error);
   const v = p.value;
   const db = modulesServiceClient();
-  if (await getTenant(db, v.slug)) return bad("That slug is taken.", 409);
-
-  // Workspace: an existing one (must not already be in the Hub) or a new one.
-  let workspaceId: string;
-  let createdWorkspace = false;
-  if (v.workspace_slug) {
-    const { data: ws } = await db.from("vw_workspaces").select("id").eq("slug", v.workspace_slug).maybeSingle();
-    if (!ws) return bad("No workspace with that workspace_slug.", 404);
-    const { data: existing } = await db.from("vw_hub_listings").select("slug").eq("workspace_id", ws.id).maybeSingle();
-    if (existing) return bad(`That workspace is already in the Hub as "${existing.slug}".`, 409);
-    workspaceId = ws.id;
-  } else {
-    let wsSlug = v.slug;
-    const { data: clash } = await db.from("vw_workspaces").select("id").eq("slug", wsSlug).maybeSingle();
-    if (clash) wsSlug = `${v.slug.slice(0, 40)}-hub`;
-    const { data: ws, error } = await db
-      .from("vw_workspaces")
-      .insert({ name: v.business_name, slug: wsSlug, notification_email: v.owner_email ?? v.email })
-      .select("id")
-      .single();
-    if (error || !ws) return bad(error?.code === "23505" ? "A workspace with that slug already exists." : "Couldn't create the workspace.", error?.code === "23505" ? 409 : 500);
-    workspaceId = ws.id;
-    createdWorkspace = true;
-  }
-
-  const { error: listingError } = await db.from("vw_hub_listings").insert({
-    workspace_id: workspaceId,
-    slug: v.slug,
-    business_name: v.business_name,
-    tier: v.tier,
-    status: "draft",
-    template_key: v.template_key,
-    city: v.city,
-    region: v.region,
-    phone: v.phone,
-    email: v.email,
-  });
-  if (listingError) {
-    if (createdWorkspace) await db.from("vw_workspaces").delete().eq("id", workspaceId); // undo the half-made tenant
-    return bad(listingError.code === "23505" ? "That slug is taken." : "Couldn't create the listing.", listingError.code === "23505" ? 409 : 500);
-  }
-
-  if (v.categories.length) {
-    const { data: cats } = await db.from("vw_hub_categories").select("id, slug").in("slug", v.categories).eq("active", true);
-    const bySlug = new Map((cats ?? []).map((c) => [c.slug, c.id]));
-    const rows = v.categories.filter((s) => bySlug.has(s)).map((s, i) => ({ workspace_id: workspaceId, category_id: bySlug.get(s), is_primary: i === 0 }));
-    if (rows.length) await db.from("vw_hub_listing_categories").insert(rows);
-  }
-
-  let invite: { ok: boolean; invited?: boolean; error?: string } | null = null;
-  if (v.owner_email) {
-    const r = await inviteMember(db, workspaceId, v.owner_email, "owner", `${req.nextUrl.origin}/workspace/auth/confirm`);
-    invite = r.ok ? { ok: true, invited: r.invited } : { ok: false, error: r.error };
-  }
+  const made = await createTenant(db, v, `${req.nextUrl.origin}/workspace/auth/confirm`);
+  if (!made.ok) return bad(made.error, made.status);
+  const { createdWorkspace, invite } = made;
   const tenant = await getTenant(db, v.slug);
   return ok({ tenant: tenant && { ...tenant, ...links(tenant) }, created_workspace: createdWorkspace, invite }, 201);
 }

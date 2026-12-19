@@ -467,3 +467,6 @@
 .lg-body p, .lg-body ul, .lg-body ol { margin: 0 0 14px; }
 .lg-versions { margin-top: 32px; color: var(--muted); font-size: 15px; }
 @media (max-width: 600px) { .lg-toc ol { columns: 1; } }
+
+.lg .gl-agree { border: 1px solid #e6e9f2; margin-top: 16px; }
+.lg .gl-agree .hub-btn:disabled { opacity: .5; cursor: not-allowed; }

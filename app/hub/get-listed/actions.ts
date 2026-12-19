@@ -6,13 +6,14 @@ import { modulesConfigured, modulesServiceClient } from "@/lib/modules/supabase"
 import { enquiryEmail, parseEnquiry, planById } from "@/lib/hub/getListed";
 import { clientIp, recordAcceptance } from "@/lib/hub/acceptanceServer";
 import { hubUrl } from "@/lib/hub/host";
+import { createSignup } from "@/lib/hub/signupServer";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
 import { checkAcceptance, confirmationEmail, orderFacts } from "@/lib/hub/terms";
 
 // Get listed enquiry. A server action (not an /api route) so it works on the Hub host,
 // where every path is rewritten under /hub. The enquiry itself is emailed to the Revalor team
-// (a failed send is reported to the visitor). The only thing stored is the proof that the
-// customer agreed to the Terms: if that row can't be written, nothing is sent and the signup fails.
+// (a failed send is reported to the visitor). The things stored are the proof that the
+// customer agreed to the Terms and the signup record Revalor approves from: if either can't be written, nothing is sent.
 
 const TEAM_EMAIL = "admin@revalorllc.com";
 export type EnquiryResult = { ok: true } | { ok: false; error: string };
@@ -54,7 +55,9 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
   const acceptedAt = new Date();
   try {
     if (!modulesConfigured()) throw new Error("modules database not configured");
-    await recordAcceptance({ email: e.email, tier: e.plan, billing: e.billing, ip: clientIp(h.get("x-forwarded-for")), userAgent: h.get("user-agent"), now: acceptedAt });
+    const acceptanceId = await recordAcceptance({ email: e.email, tier: e.plan, billing: e.billing, ip: clientIp(h.get("x-forwarded-for")), userAgent: h.get("user-agent"), now: acceptedAt });
+    // The approval queue (Revalor reviews it, then sends the payment link).
+    await createSignup({ name: e.name, business: e.business, email: e.email, phone: e.phone, tier: e.plan, billing: e.billing, addon: e.addon, ready: e.ready, acceptanceId });
   } catch (err) {
     console.error("[hub/get-listed] acceptance", err instanceof Error ? err.message : err);
     return { ok: false, error: "We couldn’t record your agreement just now, so nothing was sent. Please try again, or email admin@revalorllc.com." };
