@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planById } from "./getListed";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, legalText, placeholders } from "./legal";
+import { CURRENT, CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, legalText, legalVersions, placeholders } from "./legal";
 import { addMonths, checkAcceptance, confirmationEmail, orderFacts, orderSummary } from "./terms";
 import { acceptanceRow, clientIp, sha256 } from "./acceptanceServer";
 
@@ -65,10 +65,10 @@ describe("acceptance row", () => {
       expect(v, k).not.toBeNull();
       expect(v, k).not.toBe("");
     }
-    expect(row).toMatchObject({ terms_version: "2026-12-19", privacy_version: "2026-12-19", tier: "plus", billing_period: "monthly", price_shown: 89, setup_fee_shown: 199, minimum_term_months: 3, minimum_term_ends: "2027-03-19", refund_window_hours: 48, source: "signup", accepted_at: "2026-12-19T15:00:00.000Z" });
+    expect(row).toMatchObject({ terms_version: "2026-12-20", privacy_version: "2026-12-20", tier: "plus", billing_period: "monthly", price_shown: 89, setup_fee_shown: 199, minimum_term_months: 3, minimum_term_ends: "2027-03-19", refund_window_hours: 48, source: "signup", accepted_at: "2026-12-19T15:00:00.000Z" });
   });
   it("hashes the exact text of the version shown", () => {
-    expect(row.terms_hash).toBe(sha256(legalText("terms", "2026-12-19")!));
+    expect(row.terms_hash).toBe(sha256(legalText("terms", "2026-12-20")!));
     expect(row.terms_hash).toMatch(/^[0-9a-f]{64}$/);
   });
   it("stores the checkbox words", () => expect(row.checkbox_text).toContain("binding arbitration and class-action waiver"));
@@ -93,9 +93,18 @@ describe("legal text", () => {
   });
   it("no placeholders are open", () => {
     for (const k of ["terms", "privacy", "prohibited"] as const) {
-      const open = placeholders(legalText(k, "2026-12-19")!);
-      expect(open, k).toEqual([]);
+      for (const v of legalVersions(k)) expect(placeholders(legalText(k, v)!), `${k} ${v}`).toEqual([]);
     }
+  });
+  it("the current Terms and Privacy Policy give the company, not a person, as the contact", () => {
+    for (const k of ["terms", "privacy"] as const) {
+      const text = legalText(k, CURRENT[k])!;
+      expect(text, k).not.toMatch(/Stephen|Williams/);
+      expect(text, k).toContain("600 N Broad Street");
+    }
+  });
+  it("an older version stays exactly as a customer saw it", () => {
+    expect(legalText("terms", "2026-12-19")).toContain("Stephen Williams");
   });
 });
 
