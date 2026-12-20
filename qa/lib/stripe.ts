@@ -30,6 +30,13 @@ export async function priceFor(plan: "starter" | "growth" | "pro", interval: "mo
   return data[0].id;
 }
 
+/** Sandbox Hub price by lookup key (hub_page_monthly, hub_plus_yearly, hub_setup_once ...). */
+export async function hubPriceFor(lookupKey: string): Promise<string> {
+  const { data } = await stripeTest().prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  if (!data[0]) throw new Error(`No sandbox price with lookup key ${lookupKey} (run the Hub product setup against the sandbox)`);
+  return data[0].id;
+}
+
 /** Cancels every subscription of the customer and deletes it (sandbox only). */
 export async function deleteTestCustomer(customerId: string | null | undefined): Promise<void> {
   if (!customerId) return;
