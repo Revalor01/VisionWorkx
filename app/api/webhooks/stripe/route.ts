@@ -54,6 +54,11 @@ export async function POST(req: NextRequest) {
   const secrets = [
     process.env.STRIPE_WEBHOOK_SECRET,
     process.env.STRIPE_TEST_WEBHOOK_SECRET,
+    // Revalor Hub subscriptions are charged on the platform account itself,
+    // so their events come from a separate "Your account" destination with
+    // its own signing secret (the connect destination only sees connected
+    // accounts).
+    process.env.STRIPE_HUB_WEBHOOK_SECRET,
   ].filter((s): s is string => !!s);
 
   let event: Stripe.Event | null = null;
