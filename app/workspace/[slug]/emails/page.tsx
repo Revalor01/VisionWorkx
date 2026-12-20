@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/modules/workspace";
+import { requireFeature } from "@/lib/modules/workspaceAccess";
 import { currentPeriod as currentAutomationPeriod, limitsFor } from "@/lib/modules/plans";
 import { DEFAULT_EMAILS, EMAIL_KINDS } from "@/lib/modules/emailDefaults";
 import EmailSettings from "@/components/modules/EmailSettings";
@@ -21,7 +21,7 @@ const KIND: Record<string, string> = {
 
 export default async function WorkspaceEmailsPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const { supabase, workspace, role } = await requireWorkspace(slug);
+  const { supabase, workspace, role } = await requireFeature(slug, "emails");
   const period = currentAutomationPeriod();
   const [{ data: usage }, { data: log }, templatesRes] = await Promise.all([
     supabase.from("vw_email_usage").select("sent_count").eq("workspace_id", workspace.id).eq("period", period).maybeSingle(),

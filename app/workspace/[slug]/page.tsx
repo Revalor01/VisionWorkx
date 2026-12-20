@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/modules/workspace";
+import { requireFeature } from "@/lib/modules/workspaceAccess";
 import SubmissionsBoard, { type SubmissionRow } from "@/components/modules/SubmissionsBoard";
 import { parseFormConfig } from "@/lib/modules/config";
 import { isQuoteModule, parseQuotePricing, quoteFieldDefs } from "@/lib/modules/quote";
@@ -6,7 +6,7 @@ import { bookingFieldDefs, isBookingModule } from "@/lib/modules/booking";
 
 export default async function WorkspaceSubmissionsPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const { supabase, workspace } = await requireWorkspace(slug);
+  const { supabase, workspace } = await requireFeature(slug, "submissions");
 
   const [{ data: subs }, { data: mods }] = await Promise.all([
     supabase
