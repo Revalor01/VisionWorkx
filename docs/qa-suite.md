@@ -181,6 +181,20 @@ change syncing from Stripe, and cancellation pausing live forms.
 - To run: /admin/qa → VisionWorkx → *A preview deployment…* → paste a preview URL.
 - Deposits (Stripe Connect) aren't covered yet.
 
+### Revalor Hub payment tests
+`qa/products/visionworkx/hub-payments.qa.ts` (area **Hub payments**, badge `stripe-test`) covers
+the Hub paid signup against the same sandbox, with Stripe's published test cards only:
+the Page plan paid with 4242 activates the signup and creates the workspace; the declined
+card (4000 0000 0000 0002) leaves it unpaid; cancelling inside 48 hours with no build refunds in
+full (checked as a sandbox refund); cancelling inside the 3-month minimum charges the remaining
+months; a stale confirmed amount is refused. Everything a test creates is deleted afterwards.
+- **Extra setup on top of the billing tests:** the sandbox needs the Hub prices (lookup keys
+  `hub_page_monthly`, `hub_setup_once`, … from the Hub product setup script), the Preview env needs the
+  seven `STRIPE_HUB_*_PRICE_ID` vars set to those sandbox prices, and `STRIPE_HUB_WEBHOOK_SECRET`
+  is not needed (the run's `stripe listen` signs with `STRIPE_WEBHOOK_SECRET`).
+- **To run:** Revalor Admin → **QA Tests** (opens /admin/qa) → VisionWorkx → pick the **Hub payments**
+  tests → *A preview deployment…* → paste the preview URL. Skipped on production.
+
 ## Revalor Products site (AI quiz)
 https://products.revalorllc.com (repo revalor-products) — the homepage quiz
 promo, the free guides, the AI quiz, its follow-up emails, tips and unsubscribe.
