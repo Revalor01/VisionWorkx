@@ -182,18 +182,21 @@ change syncing from Stripe, and cancellation pausing live forms.
 - Deposits (Stripe Connect) aren't covered yet.
 
 ### Revalor Hub payment tests
-`qa/products/visionworkx/hub-payments.qa.ts` (area **Hub payments**, badge `stripe-test`) covers
-the Hub paid signup against the same sandbox, with Stripe's published test cards only:
-the Page plan paid with 4242 activates the signup and creates the workspace; the declined
-card (4000 0000 0000 0002) leaves it unpaid; cancelling inside 48 hours with no build refunds in
-full (checked as a sandbox refund); cancelling inside the 3-month minimum charges the remaining
-months; a stale confirmed amount is refused. Everything a test creates is deleted afterwards.
-- **Extra setup on top of the billing tests:** the sandbox needs the Hub prices (lookup keys
-  `hub_page_monthly`, `hub_setup_once`, … from the Hub product setup script), the Preview env needs the
-  seven `STRIPE_HUB_*_PRICE_ID` vars set to those sandbox prices, and `STRIPE_HUB_WEBHOOK_SECRET`
-  is not needed (the run's `stripe listen` signs with `STRIPE_WEBHOOK_SECRET`).
-- **To run:** Revalor Admin → **QA Tests** (opens /admin/qa) → VisionWorkx → pick the **Hub payments**
-  tests → *A preview deployment…* → paste the preview URL. Skipped on production.
+`qa/products/visionworkx/hub-payments.qa.ts` (area **Hub payments**, badge `stripe-test`), same sandbox, Stripe's
+published test cards only. Four tests: the pay page hands off to Stripe Checkout for the right plan and price;
+cancelling inside 48 hours with no build started refunds in full (checked as a sandbox refund); cancelling inside
+the 3-month minimum charges the remaining months (matching the amount the page showed); a stale confirmed
+amount is refused. Everything a test creates is deleted afterwards.
+- **Card entry is manual.** Stripe's hosted checkout shows a human-verification challenge (hCaptcha) to automated
+  browsers, so CI can't pay on it and these tests don't try to get past it. To check paying by hand: approve a
+  test enquiry on a preview, open its pay link, pay with `4242 4242 4242 4242` (any future date, any CVC), and
+  confirm the signup goes active and the owner gets the invite; repeat with `4000 0000 0000 0002` and confirm it
+  is declined and stays unpaid.
+- **Setup on top of the billing tests:** the **test mode** of the main Vision Workx account (`acct_1UE7GCBedYJHvzis`,
+  not the separate sandbox) needs the Hub prices (lookup keys `hub_page_monthly`, `hub_setup_once`, ... from the Hub
+  product setup script), and the Preview env needs the seven `STRIPE_HUB_*_PRICE_ID` vars set to those prices.
+- **To run:** Revalor Admin -> **QA Tests** (opens /admin/qa) -> VisionWorkx -> **Hub payments** -> *A preview
+  deployment...* -> paste the preview URL. Skipped on production. (New tests appear in the list after a first run.)
 
 ## Revalor Products site (AI quiz)
 https://products.revalorllc.com (repo revalor-products) — the homepage quiz
