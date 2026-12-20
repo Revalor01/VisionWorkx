@@ -58,6 +58,20 @@ async function cleanup(id: string | null) {
 }
 
 async function openCheckout(page: import("@playwright/test").Page, token: string) {
+  // The run adds Vercel's protection-bypass headers to every request. Stripe's checkout calls its own API
+  // from the browser and a foreign header can block those calls (blank payment form), so keep them off
+  // anything bound for Stripe.
+  await page.context().route(/^https:\/\/[^/]*stripe\.(com|network)\//, (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["x-vercel-protection-bypass"];
+    delete headers["x-vercel-set-bypass-cookie"];
+    return route.continue({ headers });
+  });
+  const problems: string[] = [];
+  page.on("requestfailed", (r) => problems.push(`failed ${r.url().split("?")[0].slice(0, 90)} ${r.failure()?.errorText ?? ""}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(`console ${m.text().slice(0, 140)}`);
+  });
   await page.goto(`/hub/pay/${token}`);
   await expect(page.getByText("Online payment isn’t switched on yet.")).toHaveCount(0);
   await page.getByRole("checkbox").first().check();
@@ -67,10 +81,10 @@ async function openCheckout(page: import("@playwright/test").Page, token: string
   const card = page.locator("#payment-method-accordion-item-title-card");
   const number = page.locator("#cardNumber");
   try {
-    await expect(card.or(number)).toBeVisible({ timeout: 25_000 });
+    await expect(card.or(number)).toBeVisible({ timeout: 40_000 });
   } catch {
     const text = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 400);
-    throw new Error(`Stripe checkout showed no card option at ${page.url().split("?")[0]}: ${text}`);
+    throw new Error(`Stripe checkout showed no card option at ${page.url().split("?")[0]}: ${text} | ${problems.slice(-6).join(" | ")}`);
   }
   if (await card.isVisible().catch(() => false)) await card.check({ force: true });
   const saveInfo = page.getByRole("checkbox", { name: /Save my information/ });
