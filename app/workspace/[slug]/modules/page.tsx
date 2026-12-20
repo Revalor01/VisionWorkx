@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/modules/workspace";
+import { requireFeature } from "@/lib/modules/workspaceAccess";
 import { embedSnippet, INSTALL_STEPS } from "@/lib/modules/install";
 import { parseBrand, parseFormConfig, resolveBrand } from "@/lib/modules/config";
 import { isQuoteModule, parseQuotePricing } from "@/lib/modules/quote";
@@ -22,7 +22,7 @@ const STATUS_PILL: Record<string, string> = {
 
 export default async function WorkspaceModulesPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const { supabase, workspace, role } = await requireWorkspace(slug);
+  const { supabase, workspace, role } = await requireFeature(slug, "modules");
   const { data: mods } = await supabase
     .from("vw_modules")
     .select("id, public_id, type, name, status, config")

@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { requireWorkspace } from "@/lib/modules/workspace";
+import { requireFeature } from "@/lib/modules/workspaceAccess";
 import { submissionEmail } from "@/lib/modules/submissionEmail";
 import BookingsList, { type BookingRow } from "./BookingsList";
 
 export default async function BookingsPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const { supabase, workspace, role } = await requireWorkspace(slug);
+  const { supabase, workspace, role } = await requireFeature(slug, "bookings");
   // Server component rendered per request (reads the signed-in member): reading the clock here is intended.
   // eslint-disable-next-line react-hooks/purity
   const since = new Date(Date.now() - 2 * 86400e3).toISOString();

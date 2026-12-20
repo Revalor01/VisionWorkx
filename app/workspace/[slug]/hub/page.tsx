@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireWorkspace } from "@/lib/modules/workspace";
+import { requireFeature } from "@/lib/modules/workspaceAccess";
 import { loadEditorState } from "@/lib/hub/editorServer";
 import { hubUrl } from "@/lib/hub/host";
 import { siteOrigin } from "@/lib/hub/sites";
@@ -15,7 +15,7 @@ export const metadata = { title: "Hub listing — VisionWorkx" };
 
 export default async function WorkspaceHubPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const { workspace, role } = await requireWorkspace(slug);
+  const { workspace, role } = await requireFeature(slug, "hub");
   if (role !== "owner") redirect(`/workspace/${slug}`);
   const state = await loadEditorState(workspace.id);
   if (!state) {
