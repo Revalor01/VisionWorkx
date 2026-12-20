@@ -2,15 +2,17 @@
 // once live (an old version must stay exactly as a customer saw it). To change the Terms: add a new
 // file, add it here, and bump the CURRENT_* constant.
 import { TERMS_2026_12_19 } from "./terms-2026-12-19";
+import { TERMS_2026_12_20 } from "./terms-2026-12-20";
 import { PRIVACY_2026_12_19 } from "./privacy-2026-12-19";
+import { PRIVACY_2026_12_20 } from "./privacy-2026-12-20";
 import { PROHIBITED_2026_12_19 } from "./prohibited-2026-12-19";
 
-export const CURRENT_TERMS_VERSION = "2026-12-19";
-export const CURRENT_PRIVACY_VERSION = "2026-12-19";
+export const CURRENT_TERMS_VERSION = "2026-12-20";
+export const CURRENT_PRIVACY_VERSION = "2026-12-20";
 export const CURRENT_PROHIBITED_VERSION = "2026-12-19";
 
-export const TERMS_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": TERMS_2026_12_19 };
-export const PRIVACY_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": PRIVACY_2026_12_19 };
+export const TERMS_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": TERMS_2026_12_19, "2026-12-20": TERMS_2026_12_20 };
+export const PRIVACY_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": PRIVACY_2026_12_19, "2026-12-20": PRIVACY_2026_12_20 };
 export const PROHIBITED_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": PROHIBITED_2026_12_19 };
 
 export type LegalKind = "terms" | "privacy" | "prohibited";

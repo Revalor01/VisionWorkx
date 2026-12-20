@@ -183,10 +183,10 @@ change syncing from Stripe, and cancellation pausing live forms.
 
 ### Revalor Hub payment tests
 `qa/products/visionworkx/hub-payments.qa.ts` (area **Hub payments**, badge `stripe-test`), same sandbox, Stripe's
-published test cards only. Four tests: the pay page hands off to Stripe Checkout for the right plan and price;
+published test cards only. Seven tests: the pay page hands off to Stripe Checkout for the right plan and price;
 cancelling inside 48 hours with no build started refunds in full (checked as a sandbox refund); cancelling inside
 the 3-month minimum charges the remaining months (matching the amount the page showed); a stale confirmed
-amount is refused. Everything a test creates is deleted afterwards.
+amount is refused. Three yearly-plan tests: the yearly Plus checkout shows $855 a year with no $199 setup fee; cancelling inside 48 hours refunds the full year; cancelling later charges nothing more and the plan ends at the end of the year. Everything a test creates is deleted afterwards.
 - **Card entry is manual.** Stripe's hosted checkout shows a human-verification challenge (hCaptcha) to automated
   browsers, so CI can't pay on it and these tests don't try to get past it. To check paying by hand: approve a
   test enquiry on a preview, open its pay link, pay with `4242 4242 4242 4242` (any future date, any CVC), and

@@ -84,16 +84,16 @@ qa(
   },
 );
 
-/** An active Page monthly signup tied to the QA workspace, with a real sandbox subscription. */
-async function activeSignup(workspaceId: string, paidDaysAgo: number) {
+/** An active Hub signup (Page monthly unless told otherwise) tied to the QA workspace, with a real sandbox subscription. */
+async function activeSignup(workspaceId: string, paidDaysAgo: number, plan: { tier: string; billing: string; lookup: string } = { tier: "page", billing: "monthly", lookup: "hub_page_monthly" }) {
   const st = stripeTest();
-  const created = await addSignup({ status: "active", workspace_id: workspaceId });
+  const created = await addSignup({ status: "active", workspace_id: workspaceId, tier: plan.tier, billing: plan.billing });
   const customer = await st.customers.create({ name: "QA Hub", email: created.email, metadata: { qa: "true", vw_hub_signup_id: created.id } });
   const pm = await st.paymentMethods.attach("pm_card_visa", { customer: customer.id });
   await st.customers.update(customer.id, { invoice_settings: { default_payment_method: pm.id } });
   const sub: Stripe.Subscription = await st.subscriptions.create({
     customer: customer.id,
-    items: [{ price: await hubPriceFor("hub_page_monthly") }],
+    items: [{ price: await hubPriceFor(plan.lookup) }],
     metadata: { vw_hub_signup_id: created.id },
     default_payment_method: pm.id,
   });
@@ -102,7 +102,7 @@ async function activeSignup(workspaceId: string, paidDaysAgo: number) {
     stripe_customer_id: customer.id,
     stripe_subscription_id: sub.id,
     signup_at: paidAt.toISOString(),
-    minimum_term_ends: new Date(paidAt.getTime() + 90 * DAY).toISOString().slice(0, 10),
+    minimum_term_ends: plan.billing === "monthly" ? new Date(paidAt.getTime() + 90 * DAY).toISOString().slice(0, 10) : null,
   }).eq("id", created.id);
   return created;
 }
@@ -164,6 +164,80 @@ qa(
       const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
       expect(res.status()).toBe(409);
       expect((await signup(s.id)).status).toBe("active");
+    } finally {
+      await cleanup(s.id);
+    }
+  },
+);
+
+// ---- Yearly plans: no setup fee, one up-front payment, and no minimum term to charge for ----
+
+const PLUS_YEARLY = { tier: "plus", billing: "yearly", lookup: "hub_plus_yearly" };
+
+qa(
+  { id: "visionworkx/hub-pay/yearly-checkout-has-no-setup-fee", area: "Hub payments", title: "A yearly Plus signup goes to Stripe at $855 a year with the $199 setup fee waived", requires: ["stripe-test"] },
+  async ({ page }) => {
+    test.setTimeout(2 * 60_000);
+    const s = await addSignup({ tier: "plus", billing: "yearly" });
+    try {
+      await page.goto(`/hub/pay/${s.token}`);
+      await expect(page.getByText("Online payment isn’t switched on yet.")).toHaveCount(0);
+      await page.getByRole("checkbox").first().check();
+      await page.getByRole("button", { name: "Continue to secure payment" }).click();
+      await page.waitForURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+      await expect(page.getByText("Revalor Hub - Plus").first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText("$855.00").first()).toBeVisible();
+      await expect(page.getByText(/per year|yearly/i).first()).toBeVisible();
+      await expect(page.getByText("$199.00")).toHaveCount(0); // setup fee waived on yearly
+      expect((await signup(s.id)).status).toBe("approved");
+    } finally {
+      await cleanup(s.id);
+    }
+  },
+);
+
+qa(
+  { id: "visionworkx/hub-pay/yearly-cancel-in-48h-refunds-the-year", area: "Hub payments", title: "Cancelling a yearly plan inside 48 hours refunds the full year (no setup fee to refund)", requires: ["stripe-test"] },
+  async ({ page, context, qaWorkspace }) => {
+    test.setTimeout(3 * 60_000);
+    const s = await activeSignup(qaWorkspace.id, 0, PLUS_YEARLY);
+    await signIn(context, qaWorkspace.owner);
+    const api = page.request;
+    try {
+      const preview = await (await api.get(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
+      expect(preview.cancel.kind).toBe("refund");
+      expect(preview.cancel.refundSetup).toBe(0);
+      expect(preview.cancel.refundTotal).toBe(855);
+      const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
+      expect(res.status(), await res.text()).toBe(200);
+      const r = await signup(s.id);
+      expect(r.status).toBe("refunded");
+      const refund = r.charge_log.find((e) => e.type === "refund");
+      expect(refund?.amount_cents, JSON.stringify(r.charge_log)).toBe(85_500);
+    } finally {
+      await cleanup(s.id);
+    }
+  },
+);
+
+qa(
+  { id: "visionworkx/hub-pay/yearly-cancel-later-costs-nothing-more", area: "Hub payments", title: "Cancelling a yearly plan after 48 hours charges nothing and ends at the end of the year", requires: ["stripe-test"] },
+  async ({ page, context, qaWorkspace }) => {
+    test.setTimeout(3 * 60_000);
+    const s = await activeSignup(qaWorkspace.id, 10, PLUS_YEARLY);
+    await signIn(context, qaWorkspace.owner);
+    const api = page.request;
+    try {
+      const preview = await (await api.get(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
+      expect(preview.cancel.kind).toBe("period_end");
+      expect(preview.cancel.charge).toBe(0);
+      const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
+      expect(res.status(), await res.text()).toBe(200);
+      const r = await signup(s.id);
+      expect(r.status).toBe("canceling");
+      expect(r.charge_log.some((e) => e.type === "minimum_term_charge" || e.type === "refund")).toBe(false);
+      // The access runs to the end of the paid year, roughly 11 months from now.
+      expect(Date.parse(r.ends_at as string) - Date.now()).toBeGreaterThan(300 * DAY);
     } finally {
       await cleanup(s.id);
     }
