@@ -206,8 +206,9 @@ qa(
     try {
       const preview = await (await api.get(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
       expect(preview.cancel.kind).toBe("refund");
-      expect(preview.cancel.refundSetup).toBe(0);
-      expect(preview.cancel.refundTotal).toBe(855);
+      // The API returns the sentence the customer sees: the full year, and no setup fee in it.
+      expect(preview.cancel.message).toContain("$855");
+      expect(preview.cancel.message).not.toMatch(/setup/i);
       const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
       expect(res.status(), await res.text()).toBe(200);
       const r = await signup(s.id);
