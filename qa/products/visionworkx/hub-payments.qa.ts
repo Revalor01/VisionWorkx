@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type Stripe from "stripe";
 import { expect, qa, test } from "../../lib/qa";
-import { memberApi, modulesAdmin, target, waitFor } from "../../lib/modules";
+import { modulesAdmin, signIn, target, waitFor } from "../../lib/modules";
 import { deleteTestCustomer, hubPriceFor, stripeTest, stripeTestReady } from "../../lib/stripe";
 
 // Revalor Hub paid signups against the Stripe SANDBOX (test mode): pay, decline, the 48-hour
@@ -63,9 +63,16 @@ async function openCheckout(page: import("@playwright/test").Page, token: string
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Continue to secure payment" }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  // Stripe shows either a payment-method accordion (pick Card) or the card fields straight away.
   const card = page.locator("#payment-method-accordion-item-title-card");
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.check({ force: true });
+  const number = page.locator("#cardNumber");
+  try {
+    await expect(card.or(number)).toBeVisible({ timeout: 25_000 });
+  } catch {
+    const text = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 400);
+    throw new Error(`Stripe checkout showed no card option at ${page.url().split("?")[0]}: ${text}`);
+  }
+  if (await card.isVisible().catch(() => false)) await card.check({ force: true });
   const saveInfo = page.getByRole("checkbox", { name: /Save my information/ });
   if (await saveInfo.isChecked({ timeout: 3_000 }).catch(() => false)) await saveInfo.uncheck();
 }
@@ -148,14 +155,15 @@ async function activeSignup(workspaceId: string, paidDaysAgo: number) {
 
 qa(
   { id: "visionworkx/hub-pay/cancel-in-48h-refunds", area: "Hub payments", title: "Cancelling inside 48 hours with no build started refunds the payment in full", requires: ["stripe-test"] },
-  async ({ qaWorkspace }) => {
+  async ({ page, context, qaWorkspace }) => {
     test.setTimeout(3 * 60_000);
     const s = await activeSignup(qaWorkspace.id, 0);
-    const api = await memberApi(qaWorkspace.owner);
+    await signIn(context, qaWorkspace.owner);
+    const api = page.request;
     try {
-      const preview = await (await api.get(`/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
+      const preview = await (await api.get(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
       expect(preview.cancel.kind).toBe("refund");
-      const res = await api.post(`/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
+      const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
       expect(res.status(), await res.text()).toBe(200);
       const r = await signup(s.id);
       expect(r.status).toBe("refunded");
@@ -164,7 +172,6 @@ qa(
       const sandbox = await stripeTest().refunds.list({ limit: 20 });
       expect(sandbox.data.some((x) => x.metadata?.vw_hub_signup_id === s.id)).toBe(true);
     } finally {
-      await api.dispose();
       await cleanup(s.id);
     }
   },
@@ -172,21 +179,21 @@ qa(
 
 qa(
   { id: "visionworkx/hub-pay/cancel-in-term-charges-remainder", area: "Hub payments", title: "Cancelling a monthly plan inside the 3-month minimum charges the remaining months", requires: ["stripe-test"] },
-  async ({ qaWorkspace }) => {
+  async ({ page, context, qaWorkspace }) => {
     test.setTimeout(3 * 60_000);
     const s = await activeSignup(qaWorkspace.id, 10); // past the 48-hour window, inside the minimum term
-    const api = await memberApi(qaWorkspace.owner);
+    await signIn(context, qaWorkspace.owner);
+    const api = page.request;
     try {
-      const preview = await (await api.get(`/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
+      const preview = await (await api.get(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`)).json();
       expect(preview.cancel.kind).toBe("minimum_term");
       expect(preview.cancel.charge).toBeGreaterThan(0);
-      const res = await api.post(`/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: preview.cancel.charge }, headers: { Origin: target() } });
+      const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: preview.cancel.charge }, headers: { Origin: target() } });
       expect(res.status(), await res.text()).toBe(200);
       const r = await signup(s.id);
       const charge = r.charge_log.find((e) => e.type === "minimum_term_charge");
       expect(charge?.amount_cents).toBe(Math.round(preview.cancel.charge * 100));
     } finally {
-      await api.dispose();
       await cleanup(s.id);
     }
   },
@@ -194,16 +201,16 @@ qa(
 
 qa(
   { id: "visionworkx/hub-pay/stale-amount-is-refused", area: "Hub payments", title: "Cancel refuses when the confirmed amount no longer matches", requires: ["stripe-test"] },
-  async ({ qaWorkspace }) => {
+  async ({ page, context, qaWorkspace }) => {
     test.setTimeout(3 * 60_000);
     const s = await activeSignup(qaWorkspace.id, 10);
-    const api = await memberApi(qaWorkspace.owner);
+    await signIn(context, qaWorkspace.owner);
+    const api = page.request;
     try {
-      const res = await api.post(`/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
+      const res = await api.post(`${target()}/api/workspace/${qaWorkspace.slug}/hub/plan`, { data: { expectedCharge: 0 }, headers: { Origin: target() } });
       expect(res.status()).toBe(409);
       expect((await signup(s.id)).status).toBe("active");
     } finally {
-      await api.dispose();
       await cleanup(s.id);
     }
   },
