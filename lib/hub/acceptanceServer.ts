@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { modulesServiceClient } from "@/lib/modules/supabase";
 import { planById, type Billing, type PlanId } from "./getListed";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, legalText } from "./legal";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, legalText, needsReacceptance } from "./legal";
 import { CHECKBOX_TEXT, orderFacts } from "./terms";
 
 // Proof of agreement. One append-only row per acceptance (table vw_hub_terms_acceptances: the
@@ -63,4 +63,25 @@ export async function recordAcceptance(i: AcceptanceInput): Promise<string> {
 export function clientIp(forwarded: string | null): string | null {
   const first = (forwarded ?? "").split(",")[0].trim();
   return /^[0-9a-fA-F:.]{3,45}$/.test(first) && (first.includes(".") || first.includes(":")) ? first : null;
+}
+
+/** Escapes LIKE wildcards so an email is matched literally (case-insensitively). */
+export const likeEmail = (email: string) => email.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** The Terms version in this customer's most recent acceptance, or null when they have none. */
+export async function latestAcceptedTermsVersion(email: string): Promise<string | null> {
+  const { data, error } = await modulesServiceClient()
+    .from("vw_hub_terms_acceptances")
+    .select("terms_version")
+    .ilike("email", likeEmail(email))
+    .order("accepted_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`terms acceptance lookup failed: ${error.message}`);
+  return (data?.terms_version as string | undefined) ?? null;
+}
+
+/** Whether an active Hub customer has to accept the current Terms. Pure. */
+export function reacceptanceRequired(status: string, latestVersion: string | null): boolean {
+  return status === "active" && needsReacceptance(latestVersion);
 }
