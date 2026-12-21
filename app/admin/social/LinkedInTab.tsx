@@ -20,6 +20,7 @@ const PRODUCT_LABEL: Record<LinkedInProduct, string> = {
   visionworkx: "VisionWorkx Modules",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   revalor: "Revalor Company Wide",
 };
 
@@ -31,6 +32,7 @@ const VIDEO_PRODUCT_LABEL: Record<SocialVideoProduct, string> = {
   visionworkx: "VisionWorkx",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   chorebit: "Chorebit",
   feelflow: "FeelFlow",
   mindbit: "MindBit",
@@ -232,6 +234,7 @@ export default function LinkedInTab({
             <option value="visionworkx">VisionWorkx Modules</option>
             <option value="proactive">Proactive</option>
             <option value="revalor_consulting">Revalor Consulting</option>
+            <option value="revalor_hub">Revalor Hub</option>
             <option value="revalor">Revalor Company Wide</option>
           </select>
           <select

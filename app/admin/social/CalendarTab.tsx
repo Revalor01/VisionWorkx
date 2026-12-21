@@ -80,6 +80,7 @@ const LINKEDIN_PRODUCT_LABEL: Record<string, string> = {
   visionworkx: "VisionWorkx Modules",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   revalor: "Revalor LLC",
 };
 

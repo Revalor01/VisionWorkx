@@ -42,6 +42,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   visionworkx: "VisionWorkx",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   sanctum: "Sanctum",
   revalor: "Revalor (company-wide)",
 };

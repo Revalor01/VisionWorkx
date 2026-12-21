@@ -33,6 +33,7 @@ describe("brandCoverage", () => {
   });
   it("maps Social's consulting key to Renaissance's slug", () => {
     expect(renaissanceSlug("revalor_consulting")).toBe("consulting");
+    expect(renaissanceSlug("revalor_hub")).toBe("revalor-hub");
     expect(renaissanceSlug("sanctum")).toBe("sanctum");
   });
 });

@@ -52,7 +52,7 @@ export const postCampaign = (postId: string) => `linkedin:${postId}`;
 /** The products-site page a LinkedIn post's product lives on (company posts → the site home). */
 export function linkedinProductPage(product: LinkedInProduct): string {
   if (product === "revalor") return PRODUCTS_SITE;
-  return productPage(product === "revalor_consulting" ? "consulting" : product);
+  return productPage(product === "revalor_consulting" ? "consulting" : product === "revalor_hub" ? "revalor-hub" : product);
 }
 
 /**

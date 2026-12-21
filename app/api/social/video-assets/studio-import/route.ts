@@ -9,10 +9,10 @@ const BUCKET = "social-video-assets";
 // Matches lib/social/videoOutro.ts's BRAND_LOGOS keys.
 const OUTRO_APPS = [
   "VisionWorkx", "Revalor Kids", "Revalor Wellness", "Revalor LLC",
-  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting",
+  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting", "Revalor Hub",
 ];
 const PRODUCTS: SocialVideoProduct[] = [
-  "visionworkx", "proactive", "revalor_consulting", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
+  "visionworkx", "proactive", "revalor_consulting", "revalor_hub", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
 ];
 
 // Media Studio's "Import" flow, step 1: a video made on another platform

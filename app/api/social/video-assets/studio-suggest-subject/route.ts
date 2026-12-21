@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const PRODUCTS: SocialVideoProduct[] = [
-  "visionworkx", "proactive", "revalor_consulting", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
+  "visionworkx", "proactive", "revalor_consulting", "revalor_hub", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
 ];
 
 // Fast, cheap text-only call (unlike studio-generate's video job) — no
