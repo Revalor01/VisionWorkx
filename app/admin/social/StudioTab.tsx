@@ -27,7 +27,7 @@ const STATUS_STYLE: Record<SocialVideoStatus, string> = {
 // the product matrix now has a logo file to build an outro card from.
 const OUTRO_APPS = [
   "VisionWorkx", "Revalor Kids", "Revalor Wellness", "Revalor LLC",
-  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting",
+  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting", "Revalor Hub",
 ];
 
 // Which product the video is actually promoting — distinct from the brand
@@ -36,7 +36,7 @@ const OUTRO_APPS = [
 // product specifically). Mirrors LinkedInTab.tsx's PRODUCT_LABEL/product.
 //
 // The real brand/product matrix:
-//   Revalor Business (brand) -> visionworkx, proactive, revalor_consulting
+//   Revalor Business (brand) -> visionworkx, proactive, revalor_consulting, revalor_hub
 //   Revalor Kids (brand)     -> chorebit, feelflow, mindbit
 //   Revalor Wellness (brand) -> sanctum
 // "revalor" is a company-wide/no-specific-product option.
@@ -44,6 +44,7 @@ const PRODUCT_LABEL: Record<SocialVideoProduct, string> = {
   visionworkx: "VisionWorkx",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   chorebit: "Chorebit",
   feelflow: "FeelFlow",
   mindbit: "MindBit",
@@ -57,7 +58,7 @@ const PRODUCT_LABEL: Record<SocialVideoProduct, string> = {
 // names — see BrandsTab.tsx's BRAND_LOGOS keys for what those rows are
 // really called).
 const PRODUCT_GROUPS: { label: string; products: SocialVideoProduct[] }[] = [
-  { label: "Revalor Business", products: ["visionworkx", "proactive", "revalor_consulting"] },
+  { label: "Revalor Business", products: ["visionworkx", "proactive", "revalor_consulting", "revalor_hub"] },
   { label: "Revalor Kids", products: ["chorebit", "feelflow", "mindbit"] },
   { label: "Revalor Wellness", products: ["sanctum"] },
   { label: "Other", products: ["revalor"] },
@@ -69,6 +70,7 @@ const PRODUCT_TO_OUTRO_APP: Partial<Record<SocialVideoProduct, string>> = {
   visionworkx: "VisionWorkx",
   proactive: "Proactive",
   revalor_consulting: "Revalor Consulting",
+  revalor_hub: "Revalor Hub",
   chorebit: "Chorebit",
   feelflow: "FeelFlow",
   mindbit: "MindBit",

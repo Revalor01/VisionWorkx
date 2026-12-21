@@ -26,6 +26,8 @@ const BRAND_LOGOS: Record<string, string> = {
   Sanctum: "/sanctum-logo.png",
   Proactive: "/proactive-logo.png",
   "Revalor Consulting": "/revalor-consulting-logo.png",
+  // No Hub logo yet - uses the Revalor LLC mark until one exists.
+  "Revalor Hub": "/revalor-logo.png",
 };
 
 const REVALOR_LLC_BRAND_NAME = "Revalor LLC";

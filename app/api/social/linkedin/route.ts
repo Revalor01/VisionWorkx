@@ -8,7 +8,7 @@ import { isPostType, rotationType, type LinkedInPostType } from "@/lib/social/li
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const VALID_PRODUCTS: LinkedInProduct[] = ["visionworkx", "proactive", "revalor_consulting", "revalor"];
+const VALID_PRODUCTS: LinkedInProduct[] = ["visionworkx", "proactive", "revalor_consulting", "revalor_hub", "revalor"];
 
 export async function POST(req: NextRequest) {
   const supabase = await createServerClient();

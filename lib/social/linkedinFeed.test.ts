@@ -99,6 +99,7 @@ describe("accounts and product pages", () => {
   });
   it("maps LinkedIn products to their products-site page", () => {
     expect(linkedinProductPage("revalor_consulting")).toBe("https://products.revalorllc.com/business#consulting");
+    expect(linkedinProductPage("revalor_hub")).toBe("https://products.revalorllc.com/business#revalor-hub");
     expect(linkedinProductPage("visionworkx")).toBe("https://products.revalorllc.com/business#visionworkx");
     expect(linkedinProductPage("revalor")).toBe("https://products.revalorllc.com");
   });

@@ -19,6 +19,7 @@ const BRAND_LOGOS: Record<string, string> = {
   Sanctum: "/sanctum-logo.png",
   Proactive: "/proactive-logo.png",
   "Revalor Consulting": "/revalor-consulting-logo.png",
+  "Revalor Hub": "/revalor-logo.png", // placeholder until a Hub logo exists
 };
 
 // Purely informational "covers" badge on VisionWorkx's card — the listed

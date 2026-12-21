@@ -63,6 +63,7 @@ export type SocialVideoProduct =
   | "visionworkx"
   | "proactive"
   | "revalor_consulting"
+  | "revalor_hub"
   | "chorebit"
   | "feelflow"
   | "mindbit"
@@ -78,7 +79,7 @@ export type SocialContentGeneratedBy = "manual" | "autonomous" | "content_engine
 export type SocialContentSource = "internal" | "competitor_watch";
 export type SocialAutonomyFlagKind = "banned_word" | "high_risk" | "publish_failure" | "inbox_escalation" | "needs_media";
 export type LinkedInPostStatus = "draft" | "approved" | "posted";
-export type LinkedInProduct = "visionworkx" | "proactive" | "revalor_consulting" | "revalor";
+export type LinkedInProduct = "visionworkx" | "proactive" | "revalor_consulting" | "revalor_hub" | "revalor";
 // Personal "AI in Practice" lessons: manual-copy only, so just draft -> posted.
 export type LinkedInLessonStatus = "draft" | "posted";
 

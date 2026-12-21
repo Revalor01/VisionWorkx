@@ -11,6 +11,7 @@ export const POST_PRODUCTS: Record<string, { name: string; section: "business" |
   elevate: { name: "Elevate", section: "wellness" },
   visionworkx: { name: "VisionWorkx", section: "business", aliases: ["vision workx"] },
   proactive: { name: "Proactive", section: "business" },
+  "revalor-hub": { name: "Revalor Hub", section: "business", aliases: ["revalor_hub"] },
   consulting: { name: "Revalor Consulting", section: "business", aliases: ["revalor_consulting"] },
   chorebit: { name: "Chorebit", section: "kids" },
   feelflow: { name: "FeelFlow", section: "kids" },
@@ -20,7 +21,7 @@ export const POST_PRODUCTS: Record<string, { name: string; section: "business" |
 /** Products each brand speaks for (Renaissance / products-site slugs). */
 export const BRAND_POST_PRODUCTS: Record<string, string[]> = {
   VisionWorkx: ["visionworkx"],
-  "Revalor LLC": ["visionworkx", "proactive", "consulting"],
+  "Revalor LLC": ["visionworkx", "proactive", "consulting", "revalor-hub"],
   "Revalor Kids": ["chorebit", "feelflow", "mindbit"],
   "Revalor Wellness": ["sanctum", "elevate"],
 };
@@ -28,7 +29,7 @@ export const BRAND_POST_PRODUCTS: Record<string, string[]> = {
 /** How much of a caption Facebook/Instagram show before "See more". */
 export const VISIBLE_CHARS = 125;
 
-const slugOf = (s: string) => (s === "revalor_consulting" ? "consulting" : s);
+const slugOf = (s: string) => (s === "revalor_consulting" ? "consulting" : s === "revalor_hub" ? "revalor-hub" : s);
 
 export function productPage(slug: string): string {
   const p = POST_PRODUCTS[slug];

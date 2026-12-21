@@ -45,6 +45,20 @@ export const PRODUCT_KNOWLEDGE: Record<SocialVideoProduct, ProductKnowledge | nu
     ],
     targetAudience: "Founders, managers, and anyone leading a team who wants sharper judgment, not more wellness content.",
   },
+  revalor_hub: {
+    name: "Revalor Hub",
+    tagline: "Get found online without the cost of a website.",
+    whatItDoes:
+      "A directory of small and veteran-owned businesses. A listing puts a business in front of local customers; an optional one-page microsite (your-name.sites.revalorllc.com) adds a real web presence, and VisionWorkx modules for booking or lead capture can be added any time. The Hub has not launched yet, so never say it is live or open now.",
+    features: [
+      "Listing in the small and veteran-owned business directory",
+      "Optional one-page microsite, from $29/mo (Page $29, Plus $89, Pro $159 a month; yearly is 20% off; $199 one-time setup)",
+      "Add VisionWorkx modules (booking, lead capture, follow-up) whenever ready",
+      "Built for businesses that cannot justify a full website",
+    ],
+    targetAudience:
+      "Small and veteran-owned local businesses without a website, or with one that gets no leads. Plain-spoken and affordable; no hype, no claims about results.",
+  },
   revalor_consulting: {
     name: "Revalor Consulting",
     tagline: "Need something built entirely custom?",
@@ -123,7 +137,7 @@ export const PRODUCT_KNOWLEDGE: Record<SocialVideoProduct, ProductKnowledge | nu
 // on their voice notes.
 export const BRAND_PRODUCTS: Record<string, SocialVideoProduct[]> = {
   VisionWorkx: ["visionworkx"],
-  "Revalor LLC": ["visionworkx", "proactive", "revalor_consulting"],
+  "Revalor LLC": ["visionworkx", "proactive", "revalor_consulting", "revalor_hub"],
   "Revalor Kids": ["chorebit", "feelflow", "mindbit"],
   "Revalor Wellness": ["sanctum"],
 };

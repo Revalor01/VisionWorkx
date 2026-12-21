@@ -17,7 +17,7 @@ const BUCKET = "social-video-assets";
 // matrix now has a logo file to build an outro card from.
 const OUTRO_APPS = [
   "VisionWorkx", "Revalor Kids", "Revalor Wellness", "Revalor LLC",
-  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting",
+  "Chorebit", "FeelFlow", "MindBit", "Sanctum", "Proactive", "Revalor Consulting", "Revalor Hub",
 ];
 // The real brand/product matrix: Revalor Business (brand) -> visionworkx,
 // proactive, revalor_consulting; Revalor Kids (brand) -> chorebit,
@@ -25,7 +25,7 @@ const OUTRO_APPS = [
 // company-wide/no-specific-product option, same pattern as
 // linkedin_posts.product.
 const PRODUCTS: SocialVideoProduct[] = [
-  "visionworkx", "proactive", "revalor_consulting", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
+  "visionworkx", "proactive", "revalor_consulting", "revalor_hub", "chorebit", "feelflow", "mindbit", "sanctum", "revalor",
 ];
 const MIN_DURATION = 3;
 const MAX_DURATION = 15;

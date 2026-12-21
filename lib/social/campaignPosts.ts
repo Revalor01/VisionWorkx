@@ -9,7 +9,7 @@ import { isPlannerProduct } from "@/lib/social/monthPlan";
 type Service = ReturnType<typeof createServiceClient>;
 
 /** Renaissance catalog slug → Social product key (the only one that differs is consulting). */
-const FROM_RENAISSANCE: Record<string, string> = { consulting: "revalor_consulting" };
+const FROM_RENAISSANCE: Record<string, string> = { consulting: "revalor_consulting", "revalor-hub": "revalor_hub" };
 const socialProduct = (slug: string): string => FROM_RENAISSANCE[slug] ?? slug;
 
 /** A stretch of days in which a live campaign promotes one of the planner's products. */

@@ -10,7 +10,7 @@ import { BRAND_PRODUCTS } from "@/lib/social/productKnowledge";
 type Service = ReturnType<typeof createServiceClient>;
 
 /** Social's product keys → Renaissance catalog slugs (the only one that differs is consulting). */
-const TO_RENAISSANCE: Record<string, string> = { revalor_consulting: "consulting" };
+const TO_RENAISSANCE: Record<string, string> = { revalor_consulting: "consulting", revalor_hub: "revalor-hub" };
 export const renaissanceSlug = (socialProduct: string) => TO_RENAISSANCE[socialProduct] ?? socialProduct;
 
 export type LiveMandate = { status: string; starts_at: string | null; ends_at: string | null; limits: { social?: unknown } | null; product_slugs: string[] | null };
