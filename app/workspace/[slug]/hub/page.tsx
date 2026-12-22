@@ -10,6 +10,9 @@ import HubEditor from "@/components/hub/HubEditor";
 import HubPlanPanel from "@/components/hub/HubPlanPanel";
 import { planById } from "@/lib/hub/getListed";
 import { getSignupForWorkspace, previewCancel } from "@/lib/hub/signupServer";
+import { latestAcceptedTermsVersion, reacceptanceRequired } from "@/lib/hub/acceptanceServer";
+import { CURRENT_TERMS_VERSION, LEGAL_PATHS } from "@/lib/hub/legal";
+import HubTermsGate from "@/components/hub/HubTermsGate";
 
 export const metadata = { title: "Hub listing — VisionWorkx" };
 
@@ -29,8 +32,16 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
   const hasSite = can(state.tier, "microsite") && !!state.subdomain;
   const signup = await getSignupForWorkspace(workspace.id);
   const cancel = signup ? previewCancel(signup) : null;
+  const mustAccept = signup ? reacceptanceRequired(signup.status, await latestAcceptedTermsVersion(signup.email)) : false;
   return (
     <>
+      {mustAccept ? (
+        <HubTermsGate
+          slug={workspace.slug}
+          version={CURRENT_TERMS_VERSION}
+          links={{ terms: hubUrl(LEGAL_PATHS.terms), privacy: hubUrl(LEGAL_PATHS.privacy), prohibited: hubUrl(LEGAL_PATHS.prohibited) }}
+        />
+      ) : null}
       {signup ? (
         <HubPlanPanel
           slug={workspace.slug}

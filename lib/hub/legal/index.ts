@@ -9,6 +9,22 @@ import { PROHIBITED_2026_12_19 } from "./prohibited-2026-12-19";
 
 export const CURRENT_TERMS_VERSION = "2026-12-20";
 export const CURRENT_PRIVACY_VERSION = "2026-12-20";
+
+/**
+ * The oldest Terms version a customer can have accepted without being asked again.
+ * Leave it alone for a typo or contact-line fix (add a new version file and bump CURRENT_TERMS_VERSION
+ * only). For a MATERIAL change (fees, renewal, refunds, arbitration, liability), also raise this to the
+ * new version: every active customer who accepted an older one then sees the blocking prompt on their
+ * Hub page. 2026-12-19 to 2026-12-20 changed only the contact block, so nobody is asked today.
+ */
+export const MIN_ACCEPTED_TERMS_VERSION = "2026-12-19";
+
+const VERSION_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** True when a customer whose latest accepted Terms version is this one must accept the current Terms. */
+export function needsReacceptance(acceptedVersion: string | null | undefined): boolean {
+  if (!acceptedVersion || !VERSION_RE.test(acceptedVersion)) return true;
+  return acceptedVersion < MIN_ACCEPTED_TERMS_VERSION; // ISO dates compare correctly as strings
+}
 export const CURRENT_PROHIBITED_VERSION = "2026-12-19";
 
 export const TERMS_VERSIONS: Readonly<Record<string, string>> = { "2026-12-19": TERMS_2026_12_19, "2026-12-20": TERMS_2026_12_20 };
