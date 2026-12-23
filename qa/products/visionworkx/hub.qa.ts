@@ -36,7 +36,7 @@ qa({ id: "visionworkx/hub/nav-get-listed-free", area: "Revalor Hub", title: "Get
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your business deserves to be discovered.");
   const cta = page.getByTestId("hub-cta-get-listed");
   await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", /\/get-listed$|\/join$/);
+  await expect(cta).toHaveAttribute("href", /\/join$/);
   const menu = page.getByRole("button", { name: "Open menu" });
   if (await menu.isVisible()) {
     await menu.click();
@@ -56,6 +56,21 @@ qa({ id: "visionworkx/hub/for-business-pricing", area: "Revalor Hub", title: "Fo
   await expect(page.getByTestId("pricing-page")).toContainText("$29");
   await expect(page.getByTestId("pricing-plus")).toContainText("$855/year");
   await expect(page.getByTestId("pricing-pro")).toContainText("$159");
+});
+
+qa({ id: "visionworkx/hub/join-form", area: "Revalor Hub", title: "Free signup (/join) asks for the basics and won't send without the Terms box", mobile: true }, async ({ page }) => {
+  // Never submits: a real signup creates an account and emails a sign-in link.
+  await page.goto("/hub/join");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Get your business listed free.");
+  const form = page.getByTestId("join-form");
+  await form.getByLabel("Your name").fill("QA Tester");
+  await form.getByLabel("Business name").fill("QA Hub Join");
+  await form.getByLabel("Email").fill("qa-join@example.com");
+  await form.getByLabel("Town or city").fill("Dover");
+  await page.getByTestId("join-submit").click();
+  await expect(form.getByRole("alert")).toContainText("agree to the Terms");
+  await expect(form.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", /\/terms$/);
+  await expect(page.getByTestId("join-done")).toHaveCount(0);
 });
 
 qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profile renders with call link and structured data" }, async ({ page, qaWorkspace }) => {

@@ -12,7 +12,7 @@ export function sitemapXml(
   const urls = [
     { loc: hubUrl("/", origin), priority: "1.0" },
     { loc: hubUrl("/search", origin), priority: "0.5" },
-    ...["/for-business", "/pricing", "/get-listed", "/microsite-vs-website"].map((p) => ({ loc: hubUrl(p, origin), priority: "0.6" })),
+    ...["/for-business", "/pricing", "/join", "/get-listed", "/microsite-vs-website"].map((p) => ({ loc: hubUrl(p, origin), priority: "0.6" })),
     ...categories.map((c) => ({ loc: hubUrl(`/c/${c.slug}`, origin), priority: "0.7" })),
     ...listings.map((l) => ({ loc: hubUrl(`/b/${l.slug}`, origin), priority: "0.8", lastmod: l.updated_at.slice(0, 10) })),
   ];

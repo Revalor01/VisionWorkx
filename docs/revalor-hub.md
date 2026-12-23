@@ -81,9 +81,28 @@ Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> R
 
 - **Look:** `app/hub/hub2.css` (`h2-*` classes, tokens `--h2-*`) is the dark shell for the header, footer, home, `/for-business` and `/pricing`. `hub.css` still styles business pages (their four designs), Get listed and legal pages.
 - **Header:** `app/hub/_components/SiteHeader.tsx` (client: mobile menu, Escape closes it). Links are built on the server in `app/hub/layout.tsx`.
-- **Free CTA:** every "Get Listed FREE" uses `HUB_JOIN_PATH` (`lib/hub/config.ts`). It is `/get-listed` for now and becomes `/join` with the free signup (part B).
+- **Free CTA:** every "Get Listed FREE" uses `HUB_JOIN_PATH` (`lib/hub/config.ts`), which is `/join` (part B). Paid plans still go through `/get-listed`.
 - **Sign In:** `hubSignInUrl()` goes to `<NEXT_PUBLIC_APP_URL>/workspace/login`. Hub hosts don't share cookies with the app host, so owners sign in there.
 - **Pricing page:** `/pricing` renders `PLANS` and `ADDONS` from `lib/hub/getListed.ts`. Change prices there (after revalor-admin `/pricing`), never on the page.
+
+## Free signup /join (Hub 2.0 part B)
+
+- **Page:** `app/hub/join/` (page, `JoinClient.tsx`, server action `actions.ts`). Validation and listing-address choice: `lib/hub/join.ts` (unit tested).
+- **What a signup does, in order:**
+  1. Honeypot, validation, Terms box (`checkAcceptance`). Rate limits fail closed: 5/hour per IP, 3/day per email, 40/hour overall.
+  2. Writes an append-only Terms acceptance row (tier `listing`, billing `none`). No row, nothing else happens.
+  3. Finds or creates the login: created already confirmed, the same pattern as `/api/start`.
+  4. Calls `createTenant(..., { join: { ownerUserId } })`, which creates the workspace, the draft listing and the category, and makes that login the owner directly (no invite).
+     - The listing starts with `review_status = 'incomplete'` and `signup_source = 'join'`.
+     - It tries the business name, then the name plus the town, then random suffixes.
+  5. Emails a sign-in link (`sendAuthEmail`) that lands on `/workspace/<slug>/hub`.
+  6. Tells admin@revalorllc.com (best effort; QA emails are skipped).
+- **Going public:** still only `status = 'active'`, which only Revalor sets. Owners submit for review in part C.
+- **Review columns:** migration `supabase-modules/migrations/20261223000018_vw_hub_review.sql`.
+  - Adds `review_status` (incomplete / pending / needs_changes / approved), `submitted_at`, `reviewed_at`, `review_note` and `signup_source` (admin / join).
+  - Existing listings become `approved` / `admin`.
+  - None of these columns can be read from a browser.
+- **Known limit:** whoever types an email gets that inbox's login made owner of the new draft workspace. A draft is never public, and a third party can do this at most 3 times a day per email. The inbox owner gets the sign-in email and can ignore it.
 
 ## Get listed page
 
