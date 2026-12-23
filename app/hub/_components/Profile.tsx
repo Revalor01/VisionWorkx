@@ -29,7 +29,12 @@ export default function Profile({
   const m = profileModel(listing, sections, new Date(), HUB_TIME_ZONE);
   const props = { listing, m, href };
   return (
-    <article className="hub-root" data-design={m.design}>
+    <article
+      className="hub-root"
+      data-design={m.design}
+      // Usage counts (HubTracker): a view of this profile and its Call / Directions / Website taps.
+      {...(preview ? {} : { "data-hub-listing": listing.slug, "data-hub-profile": "", "data-hub-source": "profile", "data-hub-website": m.website ?? "" })}
+    >
       {!preview && <JsonLd data={localBusinessJsonLd(listing, listing.categories, m.url)} />}
       {!preview && <JsonLd data={breadcrumbJsonLd(m.crumbs)} />}
       {m.design === "bold" && <Bold {...props} />}

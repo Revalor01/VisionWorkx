@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
 import { joinHub } from "./actions";
+import { track } from "../_components/track";
 
 interface Props {
   categories: { slug: string; name: string }[];
@@ -18,6 +19,13 @@ export default function JoinClient({ categories, signInHref, legal }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [started, setStarted] = useState(false);
+  // First time the visitor starts typing: one hub_signup_started (nothing they type is sent).
+  const markStarted = () => {
+    if (started) return;
+    setStarted(true);
+    track("hub_signup_started");
+  };
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   async function send(e: FormEvent) {
@@ -54,7 +62,7 @@ export default function JoinClient({ categories, signInHref, legal }: Props) {
   }
 
   return (
-    <form onSubmit={send} className="h2-search-card h2-join-form" noValidate data-testid="join-form" aria-labelledby="join-form-title">
+    <form onSubmit={send} onFocus={markStarted} className="h2-search-card h2-join-form" noValidate data-testid="join-form" aria-labelledby="join-form-title">
       <h2 id="join-form-title" className="h2-search-title">Create your free account</h2>
       <label>
         <span>Your name</span>

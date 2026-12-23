@@ -16,6 +16,8 @@ import HubTermsGate from "@/components/hub/HubTermsGate";
 import HubReviewCard from "@/components/hub/HubReviewCard";
 import { canSubmit, reviewCard, submissionGaps } from "@/lib/hub/review";
 import { loadReviewInfo } from "@/lib/hub/reviewServer";
+import { listingTotals } from "@/lib/hub/eventsServer";
+import HubPerformance from "@/components/hub/HubPerformance";
 
 export const metadata = { title: "Hub listing — VisionWorkx" };
 
@@ -38,6 +40,7 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
   const mustAccept = signup ? reacceptanceRequired(signup.status, await latestAcceptedTermsVersion(signup.email)) : false;
   const review = await loadReviewInfo(workspace.id);
   const card = review ? reviewCard(state.status, review.review_status, review.review_note) : null;
+  const totals = state.status === "active" ? await listingTotals(workspace.id) : null;
   return (
     <>
       {mustAccept ? (
@@ -57,6 +60,7 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
           pricingUrl={state.tier === "listing" && !signup ? hubUrl("/pricing") : null}
         />
       ) : null}
+      {totals ? <HubPerformance totals={totals} hasWebsite={!!state.live.profile.website_url || hasSite} /> : null}
       {signup ? (
         <HubPlanPanel
           slug={workspace.slug}
