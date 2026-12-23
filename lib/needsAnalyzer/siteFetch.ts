@@ -152,7 +152,8 @@ async function readCapped(res: Response): Promise<{ text: string; truncated: boo
 }
 
 export interface FetchOptions {
-  timeoutMs?: number;
+  /** When the whole check must be done (epoch ms). Applies across redirect hops. */
+  deadline?: number;
   /** Read the body whatever its type (robots.txt and sitemaps aren't HTML). */
   anyText?: boolean;
   /** Extra condition every hop must meet (same site, robots.txt). */
@@ -166,14 +167,16 @@ export async function fetchPage(start: URL, opts: FetchOptions = {}): Promise<Fe
   let url = start;
   for (let hop = 0; ; hop++) {
     normalizeSiteUrl(url.href); // re-validate scheme, port, credentials, hostname
-    await assertPublicHost(url.hostname);
     if (opts.allow && !opts.allow(url)) throw new SiteFetchError("That page isn't one we're allowed to read");
+    await assertPublicHost(url.hostname);
+    const left = opts.deadline === undefined ? PAGE_TIMEOUT_MS : Math.min(PAGE_TIMEOUT_MS, opts.deadline - Date.now());
+    if (left <= 0) throw new SiteFetchError(`${url.hostname} took too long to respond`);
     let res: Response;
     try {
       res = await fetch(url, {
         redirect: "manual",
         headers: { "user-agent": USER_AGENT, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
-        signal: AbortSignal.timeout(Math.min(PAGE_TIMEOUT_MS, opts.timeoutMs ?? PAGE_TIMEOUT_MS)),
+        signal: AbortSignal.timeout(left),
       });
     } catch (e) {
       const msg = e instanceof Error && e.name === "TimeoutError" ? "took too long to respond" : "couldn't be reached";

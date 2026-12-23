@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { crawlSite, parseRobots, robotsAllows, type Fetcher } from "./crawl";
 import { DEFAULT_CATALOG, DEFAULT_ECOSYSTEM, withNewModules } from "./defaults";
 import { computePlan } from "./rules";
-import { analyzeSeo, withSeoModules, type CrawlInfo } from "./seo";
+import { linkedUrls } from "./html";
+import { analyzeSeo, internalLinks, listedLocations, listedServices, withSeoModules, type CrawlInfo } from "./seo";
 import { analyzeSite, type PageInput } from "./siteDetect";
 import { fetchPage, type FetchedPage } from "./siteFetch";
 
@@ -190,6 +191,54 @@ describe("crawling", () => {
     const { rules } = parseRobots("User-agent: *\nDisallow: /a\nAllow: /a/open\nDisallow: /*.php$");
     const ok = (p: string) => robotsAllows(rules, new URL(p, BASE));
     expect([ok("/a/x"), ok("/a/open"), ok("/x.php"), ok("/x.phpx"), ok("/b")]).toEqual([false, true, false, true, true]);
+  });
+});
+
+describe("hostile pages", () => {
+  const SIZE = 2 * 1024 * 1024;
+  const fill = (s: string) => s.repeat(Math.ceil(SIZE / s.length));
+
+  it.each([
+    "<!--",
+    "<script",
+    "<svg>",
+    "<",
+    "<a ",
+    '<a x="',
+    "<title>",
+    "<h1>",
+    "<li>",
+    "<script type=application/ld+json ",
+    "data-website-id=",
+    "elfsight",
+    "google.com/maps",
+    "<h2>Services</h2><h3>a</h3>",
+    "<h2>Areas we serve</h2><ul><li>a</li></ul>",
+  ])("reads a full-size page of %s quickly", (bit) => {
+    const html = fill(bit);
+    const started = Date.now();
+    analyzeSeo([page(html)], goodCrawl);
+    listedServices(html);
+    listedLocations(html);
+    internalLinks(html, BASE);
+    linkedUrls(html);
+    expect(Date.now() - started).toBeLessThan(4000);
+  }, 20_000);
+
+  it("handles a padded sitemap and a huge robots.txt quickly", async () => {
+    const started = Date.now();
+    const fetcher: Fetcher = async (url) => {
+      const body = url.pathname === "/robots.txt" ? `User-agent: *\n${fill("Disallow: /*a*b*c\n")}` : url.pathname === "/sitemap.xml" ? `<urlset><loc>${fill(" ")}<</urlset>` : "";
+      return page(body, { url: url.href, finalUrl: url.href });
+    };
+    await crawlSite(page(fill('<a href="/x">x</a>').slice(0, 200_000)), fetcher);
+    expect(Date.now() - started).toBeLessThan(4000);
+  }, 20_000);
+
+  it("stops at the deadline, redirects included", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    await expect(fetchPage(new URL("https://public.example/"), { deadline: Date.now() - 1 })).rejects.toThrow(/too long/);
+    vi.unstubAllGlobals();
   });
 });
 

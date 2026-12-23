@@ -13,6 +13,8 @@ const MAX_LINK_CHECKS = 10;
 const MAX_CHILD_SITEMAPS = 3;
 const MAX_SITEMAP_URLS = 500;
 const CONCURRENCY = 5;
+const MAX_ROBOTS_CHARS = 500_000;
+const MAX_ROBOTS_RULES = 1000;
 
 export type Fetcher = (url: URL, opts?: FetchOptions) => Promise<FetchedPage>;
 
@@ -27,24 +29,25 @@ export function parseRobots(text: string): { rules: Rule[]; sitemaps: string[] }
   const sitemaps: string[] = [];
   let group: (typeof groups)[number] | null = null;
   let namingAgents = false;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of text.slice(0, MAX_ROBOTS_CHARS).split(/\r?\n/)) {
     const m = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line);
     if (!m) continue;
     const key = m[1].toLowerCase();
     const value = m[2].trim();
     if (key === "sitemap") sitemaps.push(value);
     else if (key === "user-agent") {
+      if (!value) continue;
       if (!group || !namingAgents) groups.push((group = { agents: [], rules: [] }));
       group.agents.push(value.toLowerCase());
       namingAgents = true;
     } else if (key === "allow" || key === "disallow") {
       namingAgents = false;
-      if (group && value) group.rules.push({ allow: key === "allow", path: value });
+      if (group && value && value.length <= 500 && group.rules.length < MAX_ROBOTS_RULES) group.rules.push({ allow: key === "allow", path: value });
     }
   }
   const mine = groups.filter((g) => g.agents.some((a) => a !== "*" && "revalorsitecheck".includes(a)));
   const chosen = mine.length ? mine : groups.filter((g) => g.agents.includes("*"));
-  return { rules: chosen.flatMap((g) => g.rules), sitemaps };
+  return { rules: chosen.flatMap((g) => g.rules).slice(0, MAX_ROBOTS_RULES), sitemaps: sitemaps.slice(0, 10) };
 }
 
 // "*" matches any run of characters and a trailing "$" anchors the end. Matched
@@ -90,7 +93,7 @@ export async function crawlSite(
   const left = () => deadline - Date.now();
   const get = async (url: URL, opts: FetchOptions = {}) => {
     if (left() <= 500) throw new Error("Out of time");
-    return fetcher(url, { ...opts, timeoutMs: Math.min(8000, left()) });
+    return fetcher(url, { ...opts, deadline });
   };
   const sameSite = (u: URL) => siteHost(u) === siteHost(base);
 
@@ -135,7 +138,7 @@ export async function crawlSite(
       if (sitemapState !== "found") sitemapUrl = queue[i];
       sitemapState = "found";
       const isIndex = /<sitemapindex\b/i.test(res.html);
-      for (const m of res.html.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi)) {
+      for (const m of res.html.matchAll(/<loc>\s*(?:<!\[CDATA\[\s*)?([^<\]\s]+)/gi)) {
         let u: URL;
         try {
           u = new URL(m[1].replace(/&amp;/g, "&"));
@@ -163,7 +166,7 @@ export async function crawlSite(
       if (targets.size >= MAX_EXTRA_PAGES) break;
       // Ask for the page on the home page's own host and scheme.
       const target = new URL(u.pathname + u.search, base);
-      if (pageKey(target) !== homeKey && !ASSET.test(target.pathname) && allowed(target)) targets.set(pageKey(target), target);
+      if (sameSite(target) && pageKey(target) !== homeKey && !ASSET.test(target.pathname) && allowed(target)) targets.set(pageKey(target), target);
     }
   }
 

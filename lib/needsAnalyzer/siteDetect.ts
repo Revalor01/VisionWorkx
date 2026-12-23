@@ -1,3 +1,4 @@
+import { linkedUrls } from "./html";
 import { analyzeSeo, type CrawlInfo, type SeoReport } from "./seo";
 import type { Answers } from "./types";
 
@@ -261,16 +262,6 @@ const BOOKING_URLS: Sig[] = [
   ["Google Calendar booking", /^(https?:)?\/\/(calendar\.google\.com\/calendar\/(u\/\d+\/)?appointments|calendar\.app\.google\/)/i],
   ["Square Appointments", /^(https?:)?\/\/[a-z0-9-]+\.square\.site\/.*(book|appointment)/i],
 ];
-
-/** Addresses in links, iframes, scripts and widget attributes, including ones written inside inline scripts. */
-function linkedUrls(html: string): string[] {
-  const live = html.replace(/<!--[\s\S]*?-->/g, " ");
-  const out: string[] = [];
-  for (const m of live.matchAll(/\b(?:href|src|data-url|data-cal-link|data-src)\s*=\s*(["'])(.*?)\1/gi)) out.push(m[2].trim());
-  for (const s of live.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))
-    for (const m of s[1].replace(/\\\//g, "/").matchAll(/["'`](https?:\/\/[^"'`\s]+)/gi)) out.push(m[1]);
-  return out;
-}
 
 const REVIEWS: Sig[] = [
   ["Elfsight reviews", /elfsight/i],

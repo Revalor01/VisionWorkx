@@ -97,7 +97,7 @@ repos. Details: `docs/qa-suite.md`.
 in the **main** project (RLS on, no policies; service role only). `lib/needsAnalyzer/questions.ts` and `rules.ts` must stay
 identical in behaviour to the offline app (Machine B owns it; don't edit that repo) — `rules.test.ts` pins the output, so a
 rules change here needs the same change there. Website check: `/admin/needs-analyzer/website`, table `vw_na_site_checks`
-(same RLS pattern); it only prefills empty answers and never changes the scoring. Its fetcher `lib/needsAnalyzer/siteFetch.ts`
+(same RLS pattern); it only prefills empty answers (and ticks recommended SEO modules on the plan) and never changes the scoring. Its fetcher `lib/needsAnalyzer/siteFetch.ts`
 is an SSRF surface: it must keep refusing private/internal addresses for every hop, redirects included. Details: `docs/needs-analyzer.md`.
 
 ## Agents — use them

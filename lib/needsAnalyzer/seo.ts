@@ -1,3 +1,4 @@
+import { elements, parseHtml, visibleBetween } from "./html";
 import type { PageInput } from "./siteDetect";
 import type { Overrides } from "./types";
 
@@ -73,23 +74,35 @@ const decode = (s: string) =>
     .replace(/&quot;/gi, '"')
     .replace(/&[#a-z0-9]+;/gi, " ");
 
-const markup = (html: string) => html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ");
-const textOf = (html: string) => decode(markup(html).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+const clean = (s: string) => decode(s).replace(/\s+/g, " ").trim();
+const textOf = (html: string) => clean(visibleBetween(parseHtml(html)));
 const words = (s: string) => (s ? s.split(/\s+/).length : 0);
+
+// Caps on how much a site can make us loop over.
+const MAX_HEADINGS = 300;
+const MAX_KNOWN_URLS = 1000;
+const MAX_NAME = 80;
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const body = tag.replace(/^<[a-z0-9-]+/i, "").replace(/\/?>$/, "");
+  const body = tag.slice(0, 10_000).replace(/^<[a-z0-9-]+/i, "").replace(/\/?>$/, "");
   for (const m of body.matchAll(/([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) out[m[1].toLowerCase()] = decode(m[2] ?? m[3] ?? m[4] ?? "");
   return out;
 }
-const tags = (html: string, name: string) => (html.match(new RegExp(`<${name}\\b(?:"[^"]*"|'[^']*'|[^'">])*>`, "gi")) ?? []).map(attrs);
+const tags = (html: string, name: string) => parseHtml(html).tags.filter((t) => t.name === name && !t.closing).map((t) => attrs(t.raw));
 
-const titleOf = (html: string) => textOf(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
-const metaOf = (html: string, name: string) => tags(markup(html), "meta").find((a) => a.name?.toLowerCase() === name)?.content?.trim() ?? "";
+const titleOf = (html: string) => {
+  const p = parseHtml(html);
+  const t = elements(p, ["title"])[0];
+  return t ? clean(visibleBetween(p, t.open.end, t.close)) : "";
+};
+const metaOf = (html: string, name: string) => tags(html, "meta").find((a) => a.name?.toLowerCase() === name)?.content?.trim() ?? "";
 
-function headings(html: string): { level: number; text: string }[] {
-  return [...markup(html).matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((m) => ({ level: Number(m[1]), text: textOf(m[2]) }));
+function headings(html: string): { level: number; text: string; start: number; end: number }[] {
+  const p = parseHtml(html);
+  return elements(p, ["h1", "h2", "h3", "h4", "h5", "h6"])
+    .slice(0, MAX_HEADINGS)
+    .map((e) => ({ level: Number(e.name[1]), text: clean(visibleBetween(p, e.open.end, e.close)), start: e.open.start, end: e.end }));
 }
 
 const siteHost = (u: string) => {
@@ -110,7 +123,7 @@ const pathOf = (u: string) => {
 /** Same-site links found on a page, absolute, without #fragments. */
 export function internalLinks(html: string, base: string): string[] {
   const out = new Set<string>();
-  for (const a of tags(markup(html), "a")) {
+  for (const a of tags(html, "a")) {
     if (!a.href || /^(#|mailto:|tel:|sms:|javascript:|data:)/i.test(a.href)) continue;
     let u: URL;
     try {
@@ -146,17 +159,21 @@ function structuredData(html: string): Schema {
     }
     Object.values(o).forEach((x) => walk(x, depth + 1));
   };
-  for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+  const p = parseHtml(html);
+  for (const b of p.blocks) {
+    if (b.name !== "script" || attrs(b.open.raw).type?.toLowerCase() !== "application/ld+json") continue;
     out.blocks++;
     try {
-      walk(JSON.parse(m[1].trim()), 0);
+      walk(JSON.parse(b.body.trim()), 0);
     } catch {
       out.invalid++;
     }
   }
-  for (const m of markup(html).matchAll(/\bitemtype\s*=\s*["']https?:\/\/schema\.org\/([A-Za-z]+)["']/gi)) {
+  for (const t of p.tags) {
+    const type = !t.closing && t.raw.includes("itemtype") ? /^https?:\/\/schema\.org\/([A-Za-z]+)/i.exec(attrs(t.raw).itemtype ?? "")?.[1] : undefined;
+    if (!type) continue;
     out.blocks++;
-    out.types.push(m[1]);
+    out.types.push(type);
   }
   return out;
 }
@@ -183,17 +200,17 @@ const ANALYTICS: [string, RegExp][] = [
   ["Matomo", /matomo\.(js|php)|_paq\.push/i],
   ["Cloudflare Web Analytics", /static\.cloudflareinsights\.com\/beacon/i],
   ["Simple Analytics", /scripts\.simpleanalyticscdn\.com/i],
-  ["Umami", /data-website-id=[^>]*umami|umami\.(is|js)/i],
+  ["Umami", /data-website-id=[^>]{0,200}umami|umami\.(is|js)/i],
   ["PostHog", /posthog\.(com|init)/i],
   ["Vercel Analytics", /\/_vercel\/insights/i],
   ["Microsoft Clarity", /clarity\.ms/i],
 ];
 
-const REVIEWS = /elfsight[^"']*review|elfsight-app|trustindex\.io|birdeye\.com|podium\.com|trustpilot\.com|reviews\.io|yotpo\.com|judge\.me|grw-|google-reviews|yelp\.com\/(biz|embed)/i;
+const REVIEWS = /elfsight[^"']{0,100}review|elfsight-app|trustindex\.io|birdeye\.com|podium\.com|trustpilot\.com|reviews\.io|yotpo\.com|judge\.me|grw-|google-reviews|yelp\.com\/(biz|embed)/i;
 const REVIEW_WORDS = /testimonials?|what (our )?(clients|customers|patients) (say|are saying)|client stories|\b(5|five)[- ]star\b|★★★|\breviews from\b/i;
 const CREDENTIALS = /\b(licensed|certified|accredited|insured|bonded|CPA|enrolled agent|board[- ]certified|award[- ]winning|BBB|chamber of commerce|veteran[- ]owned|ProAdvisor|years of experience|member of)\b/i;
 const SOCIAL = /(facebook\.com\/(?!sharer|tr\?|plugins)|instagram\.com\/|linkedin\.com\/(company|in)\/|youtube\.com\/(@|channel|c\/)|tiktok\.com\/@|(?:twitter|x)\.com\/(?!intent|share)[a-z0-9_]+)/i;
-const GBP = /g\.page\/|maps\.app\.goo\.gl\/|goo\.gl\/maps\/|share\.google\/|business\.google\.com\/|google\.[a-z.]+\/maps\/place\/|google\.[a-z.]+\/maps[^"'\s]*[?&]cid=|search\.google\.com\/local\/(write)?review/i;
+const GBP = /g\.page\/|maps\.app\.goo\.gl\/|goo\.gl\/maps\/|share\.google\/|business\.google\.com\/|google\.[a-z.]{2,12}\/maps\/place\/|google\.[a-z.]{2,12}\/maps[^"'\s]{0,300}[?&]cid=|search\.google\.com\/local\/(write)?review/i;
 const STREET = /\b\d{1,6}\s+(?:[A-Z0-9][A-Za-z0-9.'-]*\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Way|Highway|Hwy|Parkway|Pkwy|Place|Pl|Circle|Terrace)\b\.?|\b[A-Z][a-z]+,\s*[A-Z]{2}\s+\d{5}\b/;
 const SERVICE_AREA = /\b(service areas?|areas? (we )?serv(e|ed)|proudly serving|serving (the )?(greater )?[A-Z][a-z]+|we serve (the )?(greater )?[A-Z][a-z]+|(in|near) your area)\b/;
 const PHONE = /(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/;
@@ -213,7 +230,7 @@ export function listedServices(html: string): string[] {
     if (hs[i].level > 3 || !SERVICES_HEADING.test(hs[i].text)) continue;
     for (let j = i + 1; j < hs.length && hs[j].level > hs[i].level; j++) {
       const t = hs[j].text;
-      if (t && words(t) <= 8 && !NOT_A_SERVICE.test(t) && !out.includes(t)) out.push(t);
+      if (t && t.length <= MAX_NAME && words(t) <= 8 && !NOT_A_SERVICE.test(t) && !out.includes(t)) out.push(t);
     }
   }
   return out.slice(0, 12);
@@ -224,19 +241,24 @@ const LOCATION_PATH = /^\/(locations?|service-areas?|areas?(-we-serve)?|cities)\
 
 /** Places named under a "Locations" / "Areas we serve" style heading, as smaller headings or list items. */
 export function listedLocations(html: string): string[] {
-  const body = markup(html);
-  const hs = [...body.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  const p = parseHtml(html);
+  const hs = headings(html);
+  const items = elements(p, ["h2", "h3", "h4", "h5", "h6", "li"]);
+  // Where page regions end, so a footer's menu isn't read as a list of places.
+  const breaks = p.tags.filter((t) => (t.closing ? ["section", "footer", "main"].includes(t.name) : t.name === "footer")).map((t) => t.start);
   const out: string[] = [];
   hs.forEach((h, i) => {
-    if (!LOCATIONS_HEADING.test(textOf(h[2]))) return;
-    const next = hs.slice(i + 1).find((x) => Number(x[1]) <= Number(h[1]));
-    const section = body.slice((h.index ?? 0) + h[0].length, next?.index ?? body.length).split(/<\/(?:section|footer|main)>|<footer\b/i)[0];
-    for (const m of section.matchAll(/<(h[2-6]|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
-      const t = textOf(m[2]);
-      if (t && words(t) <= 5 && !out.includes(t)) out.push(t);
+    if (out.length >= 12 || !LOCATIONS_HEADING.test(h.text)) return;
+    const next = hs.slice(i + 1).find((x) => x.level <= h.level);
+    const to = Math.min(next?.start ?? p.html.length, breaks.find((b) => b >= h.end) ?? p.html.length);
+    for (const e of items) {
+      if (out.length >= 12 || e.open.start >= to) break;
+      if (e.open.start < h.end || e.close - e.open.end > 500) continue;
+      const t = clean(visibleBetween(p, e.open.end, e.close));
+      if (t && t.length <= MAX_NAME && words(t) <= 5 && !out.includes(t)) out.push(t);
     }
   });
-  return out.slice(0, 12);
+  return out;
 }
 
 const GENERIC = new Set("home welcome llc inc ltd co company corp the and our your for with page official site website group us".split(" "));
@@ -258,7 +280,7 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
   const schemas = read.map((p) => ({ url: p.finalUrl, ...structuredData(p.html) }));
   const types = schemas.flatMap((s) => s.types);
   const links = [...new Set(read.flatMap((p) => internalLinks(p.html, p.finalUrl)))];
-  const knownUrls = [...new Set([...(crawl?.sitemap.urls ?? []), ...links, ...read.map((p) => p.finalUrl)])];
+  const knownUrls = [...new Set([...read.map((p) => p.finalUrl), ...(crawl?.sitemap.urls ?? []), ...links])].slice(0, MAX_KNOWN_URLS);
 
   const findings: SeoFinding[] = [];
   type Spec = Omit<SeoFinding, "status" | "evidence" | "url"> & { status: SeoStatus; evidence: string; url?: string };
@@ -313,7 +335,7 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
     fix: "Publish an XML sitemap and list it in robots.txt.",
   });
 
-  const canonical = tags(markup(homeHtml), "link").find((a) => a.rel?.toLowerCase() === "canonical")?.href ?? "";
+  const canonical = tags(homeHtml, "link").find((a) => a.rel?.toLowerCase() === "canonical")?.href ?? "";
   let canonicalHost = "";
   try {
     canonicalHost = canonical ? siteHost(new URL(canonical, homeUrl).href) : "";
@@ -382,7 +404,7 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
     fix: "Add (or repair) schema.org structured data.",
   });
 
-  const images = read.flatMap((p) => tags(markup(p.html), "img").map((a) => ({ alt: a.alt, url: p.finalUrl })));
+  const images = read.flatMap((p) => tags(p.html, "img").map((a) => ({ alt: a.alt, url: p.finalUrl })));
   const noAlt = images.filter((i) => i.alt === undefined);
   const altShare = images.length ? noAlt.length / images.length : 0;
   add({
@@ -420,16 +442,15 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
   // only list them there, with a couple of industries in the headings).
   const headed = read.filter((p, i) => i === 0 || /service|industr|solution|what-we/i.test(pathOf(p.finalUrl))).flatMap((p) => listedServices(p.html));
   const declared = schemas.flatMap((s) => s.nodes.filter((n) => [n["@type"]].flat().includes("Service")).map((n) => (typeof n.name === "string" ? decode(n.name).trim() : "")));
-  const services = [...new Map([...headed, ...declared].filter(Boolean).map((s) => [s.toLowerCase(), s])).values()].slice(0, 12);
+  const services = [...new Map([...headed, ...declared].filter((s) => s && s.length <= MAX_NAME).map((s) => [s.toLowerCase(), s])).values()].slice(0, 12);
+  const serviceWords = services.map((s) => tokens(s).map(stem)).filter((w) => w.length);
   const ownPages = [
     ...new Set(
-      knownUrls
-        .map(pathOf)
-        .filter((path) => SERVICE_PATH.test(path) || services.some((s) => {
-          const w = tokens(s).map(stem);
-          const slug = tokens(path).map(stem);
-          return path !== "/" && w.length > 0 && w.every((x) => slug.includes(x));
-        })),
+      knownUrls.map(pathOf).filter((path) => {
+        if (SERVICE_PATH.test(path)) return true;
+        const slug = new Set(tokens(path).map(stem));
+        return path !== "/" && serviceWords.some((w) => w.every((x) => slug.has(x)));
+      }),
     ),
   ];
   add({
@@ -451,15 +472,14 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
   });
 
   const places = [...new Set(read.filter((p, i) => i === 0 || /location|area|cities/i.test(pathOf(p.finalUrl))).flatMap((p) => listedLocations(p.html)))];
+  const placeWords = places.slice(0, 24).map(tokens).filter((w) => w.length);
   const placePages = [
     ...new Set(
-      knownUrls
-        .map(pathOf)
-        .filter((path) => LOCATION_PATH.test(path) || places.some((place) => {
-          const w = tokens(place);
-          const slug = tokens(path);
-          return path !== "/" && w.length > 0 && w.every((x) => slug.includes(x));
-        })),
+      knownUrls.map(pathOf).filter((path) => {
+        if (LOCATION_PATH.test(path)) return true;
+        const slug = new Set(tokens(path));
+        return path !== "/" && placeWords.some((w) => w.every((x) => slug.has(x)));
+      }),
     ),
   ];
   // Most businesses work from one place, so no list of places is "not applicable".
@@ -533,7 +553,7 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
   const hasLocalSchema = types.some((t) => LOCAL_TYPES.has(t));
   const hasAddress = types.includes("PostalAddress") || STREET.test(allText);
   const hasArea = SERVICE_AREA.test(allText) || schemas.some((s) => s.nodes.some((n) => n.areaServed));
-  const hasMap = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|g\.page\//i.test(all);
+  const hasMap = /google\.[a-z.]{2,12}\/maps|maps\.app\.goo\.gl|g\.page\//i.test(all);
   const isLocal = hasLocalSchema || hasAddress || hasArea || hasMap;
   const localStatus = (pass: boolean): SeoStatus => (!homeOk ? "unknown" : !isLocal ? "na" : pass ? "pass" : "fail");
   const localEvidence = (yes: boolean, found: string, missing: string) =>
@@ -591,7 +611,7 @@ export function analyzeSeo(pages: PageInput[], crawl?: CrawlInfo): SeoReport {
   trust("trust-credentials", "low", !!credential, "Shows credentials", `Mentions "${credential}".`, "No licences, certifications or memberships mentioned.", "Credentials help a visitor decide the business is qualified.", "State licences, certifications, memberships and years in business.");
   const hasAbout = knownUrls.some((u) => /\/(about|our-story|team|who-we-are)/i.test(pathOf(u))) || read.some((p) => headings(p.html).some((h) => /\b(about|our story|meet|who we are)\b/i.test(h.text)));
   trust("trust-about", "low", hasAbout, "Says who is behind the business", "An About page or section was found.", "No About page or section found.", "Visitors want to know who they would be dealing with.", "Add an About section with the people and the story.");
-  const hasSocial = tags(markup(all), "a").some((a) => SOCIAL.test(a.href ?? ""));
+  const hasSocial = read.flatMap((p) => tags(p.html, "a")).some((a) => SOCIAL.test(a.href ?? ""));
   trust("trust-social", "low", hasSocial, "Links to social profiles", "Social links found.", "No social profile links.", "Active profiles show the business is real and current.", "Link the profiles the business actually keeps up.");
 
   // ----- tracking -----
