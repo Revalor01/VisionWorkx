@@ -6,17 +6,20 @@ import { useEffect, useRef, useState } from "react";
 import { fmtDate } from "@/lib/needsAnalyzer/format";
 import { applyPrefill } from "@/lib/needsAnalyzer/siteDetect";
 import type { SiteCheck } from "@/lib/needsAnalyzer/siteChecks";
-import type { Answers } from "@/lib/needsAnalyzer/types";
+import { withSeoModules } from "@/lib/needsAnalyzer/seo";
+import type { Answers, Overrides } from "@/lib/needsAnalyzer/types";
+import { SeoOpportunities, type PricedModule } from "./SeoOpportunities";
 import { SiteReportView } from "./SiteReportView";
 import { api, BTN, BTN_PRIMARY, CARD, INPUT, NaShell, useClientMode, useToast } from "./ui";
 
 interface Props {
   recent: { id: string; url: string; assessmentId: string | null; createdAt: string }[];
   initialCheck: SiteCheck | null;
-  assessment: { id: string; bizName: string; answers: Answers } | null;
+  assessment: { id: string; bizName: string; answers: Answers; overrides: Overrides } | null;
   initialUrl: string;
   autorun: boolean;
-  moduleNames: Record<string, string>;
+  modules: PricedModule[];
+  currency: string;
   pageSpeedOn: boolean;
 }
 
@@ -29,10 +32,11 @@ export default function WebsiteCheck(props: Props) {
   );
 }
 
-function Body({ recent, initialCheck, assessment, initialUrl, autorun, moduleNames, pageSpeedOn }: Props) {
+function Body({ recent, initialCheck, assessment, initialUrl, autorun, modules, currency, pageSpeedOn }: Props) {
   const router = useRouter();
   const toast = useToast();
   const { on: clientMode } = useClientMode();
+  const moduleNames = Object.fromEntries(modules.map((m) => [m.id, m.name]));
   const [url, setUrl] = useState(initialCheck?.report.inputUrl ?? initialUrl);
   const [check, setCheck] = useState<SiteCheck | null>(initialCheck);
   const [busy, setBusy] = useState(false);
@@ -71,7 +75,7 @@ function Body({ recent, initialCheck, assessment, initialUrl, autorun, moduleNam
     if (!check) return;
     setApplying(true);
     try {
-      const { id } = await api<{ id: string }>("POST", "/api/admin/needs-analyzer/assessments", { answers: check.report.prefill });
+      const { id } = await api<{ id: string }>("POST", "/api/admin/needs-analyzer/assessments", { answers: check.report.prefill, overrides: withSeoModules({}, check.report.seo) });
       await api("PATCH", `/api/admin/needs-analyzer/site-check/${check.id}`, { assessmentId: id });
       router.push(`/admin/needs-analyzer/${id}?tab=q`);
     } catch (e) {
@@ -85,7 +89,10 @@ function Body({ recent, initialCheck, assessment, initialUrl, autorun, moduleNam
     setApplying(true);
     try {
       // Only empty answers are filled, so nothing already entered is overwritten.
-      await api("PUT", `/api/admin/needs-analyzer/assessments/${assessment.id}`, { answers: applyPrefill(assessment.answers, check.report.prefill) });
+      await api("PUT", `/api/admin/needs-analyzer/assessments/${assessment.id}`, {
+        answers: applyPrefill(assessment.answers, check.report.prefill),
+        overrides: withSeoModules(assessment.overrides, check.report.seo),
+      });
       if (check.assessmentId !== assessment.id) await api("PATCH", `/api/admin/needs-analyzer/site-check/${check.id}`, { assessmentId: assessment.id });
       router.push(`/admin/needs-analyzer/${assessment.id}?tab=q`);
     } catch (e) {
@@ -94,7 +101,11 @@ function Body({ recent, initialCheck, assessment, initialUrl, autorun, moduleNam
     }
   }
 
-  if (clientMode) return <div className={`${CARD} text-zinc-500`}>The website check is hidden in Client mode.</div>;
+  // Client mode shows only the SEO opportunities (findings and prices), nothing internal.
+  if (clientMode) {
+    if (!check?.report.seo) return <div className={`${CARD} text-zinc-500`}>The website check is hidden in Client mode.</div>;
+    return <SeoOpportunities seo={check.report.seo} modules={modules} currency={currency} site={check.report.finalUrl} />;
+  }
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
@@ -153,6 +164,8 @@ function Body({ recent, initialCheck, assessment, initialUrl, autorun, moduleNam
               check={check}
               setCheck={setCheck}
               moduleNames={moduleNames}
+              modules={modules}
+              currency={currency}
               canTickForProposal={!!(assessment || check.assessmentId)}
             />
           </>

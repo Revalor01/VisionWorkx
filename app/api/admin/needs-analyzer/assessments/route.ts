@@ -15,6 +15,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!(await isOperator())) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   let answers = {};
+  let overrides = {};
   if (Number(req.headers.get("content-length") || 0) > 0) {
     let patch;
     try {
@@ -24,8 +25,9 @@ export async function POST(req: NextRequest) {
     }
     if (!patch) return NextResponse.json({ error: "Bad request" }, { status: 400 });
     answers = patch.answers ?? {};
+    overrides = patch.overrides ?? {};
   }
-  const { data, error } = await naDb().from("vw_na_assessments").insert({ status: "Draft", answers }).select("id").single();
+  const { data, error } = await naDb().from("vw_na_assessments").insert({ status: "Draft", answers, overrides }).select("id").single();
   if (error || !data) return NextResponse.json({ error: "Couldn't create the assessment" }, { status: 500 });
   return NextResponse.json({ id: data.id });
 }

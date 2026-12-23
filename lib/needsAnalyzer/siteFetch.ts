@@ -119,6 +119,7 @@ const HOSTING_HEADER_KEYS = [
   "server", "via", "x-powered-by", "x-vercel-id", "x-vercel-cache", "cf-ray",
   "cf-cache-status", "x-served-by", "x-cache", "x-amz-cf-id", "x-amz-cf-pop",
   "x-github-request-id", "x-nf-request-id", "x-fastly-request-id", "x-azure-ref",
+  "x-robots-tag", // not hosting: the SEO check reads noindex from it
 ];
 function hostingHeaders(res: Response): Record<string, string> {
   const out: Record<string, string> = {};
@@ -150,20 +151,32 @@ async function readCapped(res: Response): Promise<{ text: string; truncated: boo
   return { text: new TextDecoder("utf-8", { fatal: false }).decode(Buffer.concat(chunks)), truncated };
 }
 
+export interface FetchOptions {
+  /** When the whole check must be done (epoch ms). Applies across redirect hops. */
+  deadline?: number;
+  /** Read the body whatever its type (robots.txt and sitemaps aren't HTML). */
+  anyText?: boolean;
+  /** Extra condition every hop must meet (same site, robots.txt). */
+  allow?: (url: URL) => boolean;
+}
+
 /** One page, following redirects by hand so every hop is checked. */
-export async function fetchPage(start: URL): Promise<FetchedPage> {
+export async function fetchPage(start: URL, opts: FetchOptions = {}): Promise<FetchedPage> {
   const t0 = Date.now();
   const redirects: string[] = [];
   let url = start;
   for (let hop = 0; ; hop++) {
     normalizeSiteUrl(url.href); // re-validate scheme, port, credentials, hostname
+    if (opts.allow && !opts.allow(url)) throw new SiteFetchError("That page isn't one we're allowed to read");
     await assertPublicHost(url.hostname);
+    const left = opts.deadline === undefined ? PAGE_TIMEOUT_MS : Math.min(PAGE_TIMEOUT_MS, opts.deadline - Date.now());
+    if (left <= 0) throw new SiteFetchError(`${url.hostname} took too long to respond`);
     let res: Response;
     try {
       res = await fetch(url, {
         redirect: "manual",
         headers: { "user-agent": USER_AGENT, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
-        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(left),
       });
     } catch (e) {
       const msg = e instanceof Error && e.name === "TimeoutError" ? "took too long to respond" : "couldn't be reached";
@@ -178,8 +191,14 @@ export async function fetchPage(start: URL): Promise<FetchedPage> {
       continue;
     }
     const contentType = res.headers.get("content-type") || "";
-    const isHtml = /html|xml/i.test(contentType) || !contentType;
-    const { text, truncated } = isHtml ? await readCapped(res) : { text: "", truncated: false };
+    const isHtml = opts.anyText || /html|xml/i.test(contentType) || !contentType;
+    let body = { text: "", truncated: false };
+    try {
+      if (isHtml) body = await readCapped(res);
+    } catch {
+      throw new SiteFetchError(`${url.hostname} took too long to respond`);
+    }
+    const { text, truncated } = body;
     if (!isHtml) await res.body?.cancel().catch(() => {});
     return { url: start.href, finalUrl: url.href, status: res.status, ms: Date.now() - t0, contentType, html: text, truncated, redirects, headers: hostingHeaders(res) };
   }

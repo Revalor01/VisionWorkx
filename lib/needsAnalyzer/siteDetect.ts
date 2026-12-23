@@ -1,3 +1,5 @@
+import { linkedUrls } from "./html";
+import { analyzeSeo, type CrawlInfo, type SeoReport } from "./seo";
 import type { Answers } from "./types";
 
 // Website check: reads the HTML of a business's home page (plus a few linked pages)
@@ -55,6 +57,8 @@ export interface SiteReport {
   capabilities: Capability[];
   issues: SiteIssue[];
   suggestions: ModuleSuggestion[];
+  /** Missing on checks saved before the SEO section existed. */
+  seo?: SeoReport;
   prefill: Answers;
   /** Visible text from the pages, for the optional AI review. Never shown to clients. */
   textExcerpt: string;
@@ -249,6 +253,16 @@ const BOOKING: Sig[] = [
   ["Google Calendar booking", /calendar\.google\.com\/calendar\/appointments|calendar\.app\.google/i],
 ];
 
+// Matched only against addresses the page links to, embeds or loads (never its
+// wording), so an article that names a tool doesn't count as having it.
+const BOOKING_URLS: Sig[] = [
+  ["Microsoft Bookings", /^(https?:)?\/\/(bookings\.cloud\.microsoft|outlook\.office(365)?\.com\/(book|owa\/calendar)\b)/i],
+  ["Calendly", /^(https?:)?\/\/([a-z0-9-]+\.)?calendly\.com\//i],
+  ["Cal.com", /^(https?:)?\/\/(app\.)?cal\.com\/./i],
+  ["Google Calendar booking", /^(https?:)?\/\/(calendar\.google\.com\/calendar\/(u\/\d+\/)?appointments|calendar\.app\.google\/)/i],
+  ["Square Appointments", /^(https?:)?\/\/[a-z0-9-]+\.square\.site\/.*(book|appointment)/i],
+];
+
 const REVIEWS: Sig[] = [
   ["Elfsight reviews", /elfsight/i],
   ["Trustindex", /trustindex\.io/i],
@@ -292,6 +306,9 @@ const ANALYTICS: Sig[] = [
   ["Hotjar", /static\.hotjar\.com/i],
   ["Microsoft Clarity", /clarity\.ms/i],
   ["Plausible", /plausible\.io/i],
+  ["Fathom", /cdn\.usefathom\.com/i],
+  ["Matomo", /matomo\.(js|php)|_paq\.push/i],
+  ["Cloudflare Web Analytics", /static\.cloudflareinsights\.com\/beacon/i],
 ];
 
 const SOCIAL: Sig[] = [
@@ -423,7 +440,7 @@ export function pagesToCrawl(html: string, base: string, max = 12): string[] {
 
 // ---------- the check ----------
 
-export function analyzeSite(inputUrl: string, pages: PageInput[], now = new Date()): SiteReport {
+export function analyzeSite(inputUrl: string, pages: PageInput[], now = new Date(), crawl?: CrawlInfo): SiteReport {
   const home = pages[0];
   const all = pages.map((p) => p.html).join("\n");
   const homeHtml = home?.html ?? "";
@@ -437,7 +454,8 @@ export function analyzeSite(inputUrl: string, pages: PageInput[], now = new Date
   const forms = pages.map((p) => leadForms(p.html));
   const formCount = forms.reduce((n, f) => n + f.count, 0);
   const formEmbeds = found(FORM_EMBEDS, all);
-  const booking = found(BOOKING, all);
+  const urls = pages.flatMap((p) => linkedUrls(p.html));
+  const booking = [...new Set([...BOOKING_URLS.filter(([, re]) => urls.some((u) => re.test(u))).map(([n]) => n), ...found(BOOKING, all)])];
   const reviews = found(REVIEWS, all);
   const chat = found(CHAT, all);
   const email = found(EMAIL, all);
@@ -556,6 +574,7 @@ export function analyzeSite(inputUrl: string, pages: PageInput[], now = new Date
     capabilities,
     issues: issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity]),
     suggestions,
+    seo: analyzeSeo(pages, crawl),
     prefill,
     textExcerpt: text.slice(0, 12000),
   };

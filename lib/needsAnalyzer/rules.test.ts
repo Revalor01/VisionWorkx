@@ -258,7 +258,10 @@ describe("needs analyzer rules (parity with the offline app)", () => {
   const plan = computePlan({ answers, overrides: {} }, DEFAULT_CATALOG, DEFAULT_ECOSYSTEM);
 
   it("scores every module the same", () => {
-    expect(Object.fromEntries(plan.all.map((m) => [m.id, m.score]))).toEqual(EXPECTED.scores);
+    // The SEO modules are online-only (no scoring rule), so the offline app has no score for them.
+    const offline = plan.all.filter((m) => !m.id.startsWith("seo-"));
+    expect(plan.all.filter((m) => m.id.startsWith("seo-")).every((m) => m.score === 0)).toBe(true);
+    expect(Object.fromEntries(offline.map((m) => [m.id, m.score]))).toEqual(EXPECTED.scores);
   });
 
   it("builds the same items, quantities and prices, in the same order", () => {

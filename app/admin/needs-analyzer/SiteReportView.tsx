@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SiteCheck } from "@/lib/needsAnalyzer/siteChecks";
 import type { SiteAiReview } from "@/lib/needsAnalyzer/siteReview";
 import { fmtDate } from "@/lib/needsAnalyzer/format";
+import { SeoOpportunities, type PricedModule } from "./SeoOpportunities";
 import { api, Badge, BTN, CARD, Stat, useToast, type Tone } from "./ui";
 
 // The website check report: what the site can do, what's wrong with it, which
@@ -20,11 +21,15 @@ export function SiteReportView({
   check,
   setCheck,
   moduleNames,
+  modules,
+  currency,
   canTickForProposal,
 }: {
   check: SiteCheck;
   setCheck: (c: SiteCheck) => void;
   moduleNames: Record<string, string>;
+  modules: PricedModule[];
+  currency: string;
   canTickForProposal: boolean;
 }) {
   const toast = useToast();
@@ -66,7 +71,7 @@ export function SiteReportView({
               </a>
             </h2>
             <p className="text-sm text-zinc-500">
-              Checked {fmtDate(check.createdAt)} · {r.pages.length} page{r.pages.length === 1 ? "" : "s"} read · Built on <strong>{r.platform ?? "unknown / custom"}</strong>
+              Checked {fmtDate(check.createdAt)} · {r.seo ? `${r.seo.pagesRead} of ${r.seo.pagesAttempted} pages read` : `${r.pages.length} page${r.pages.length === 1 ? "" : "s"} read`} · Built on <strong>{r.platform ?? "unknown / custom"}</strong>
               {r.hosting && <> · Hosted on <strong>{r.hosting}</strong></>}
               {r.frameworks && r.frameworks.length > 0 && <> · Framework <strong>{r.frameworks.join(" · ")}</strong></>}
             </p>
@@ -97,14 +102,21 @@ export function SiteReportView({
           <h3 className="mb-3 font-semibold text-zinc-900">Google PageSpeed (phone)</h3>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Performance" value={check.pagespeed.scores.performance ?? "—"} valueClass={scoreTone(check.pagespeed.scores.performance)} />
-            <Stat label="SEO" value={check.pagespeed.scores.seo ?? "—"} valueClass={scoreTone(check.pagespeed.scores.seo)} />
+            <Stat label="Technical SEO basics (Google)" value={check.pagespeed.scores.seo ?? "—"} valueClass={scoreTone(check.pagespeed.scores.seo)} />
             <Stat label="Accessibility" value={check.pagespeed.scores.accessibility ?? "—"} valueClass={scoreTone(check.pagespeed.scores.accessibility)} />
             <Stat label="Best practices" value={check.pagespeed.scores.bestPractices ?? "—"} valueClass={scoreTone(check.pagespeed.scores.bestPractices)} />
           </div>
+          <p className="mt-2 text-xs text-zinc-500">Technical SEO basics is Google&apos;s automated on-page test. It does not measure search rankings.</p>
           {check.pagespeed.metrics.lcpMs !== null && (
             <p className="mt-2 text-xs text-zinc-500">Main content appears after {(check.pagespeed.metrics.lcpMs / 1000).toFixed(1)} s on a phone.</p>
           )}
         </div>
+      )}
+
+      {r.seo ? (
+        <SeoOpportunities seo={r.seo} modules={modules} currency={currency} />
+      ) : (
+        <div className={`${CARD} text-sm text-zinc-500`}>This check was saved before SEO results were added. Run the check again to see them.</div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">

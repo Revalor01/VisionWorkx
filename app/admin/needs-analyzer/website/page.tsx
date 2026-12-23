@@ -30,10 +30,11 @@ export default async function WebsiteCheckPage({
     <WebsiteCheck
       recent={(recentRes.data ?? []).map((r) => ({ id: r.id, url: r.final_url || r.url, assessmentId: r.assessment_id, createdAt: r.created_at }))}
       initialCheck={selectedRes.data ? toSiteCheck(selectedRes.data as SiteCheckRow) : null}
-      assessment={assessment ? { id: assessment.id, bizName: String(assessment.answers.bizName || "") || "Untitled business", answers: assessment.answers } : null}
+      assessment={assessment ? { id: assessment.id, bizName: String(assessment.answers.bizName || "") || "Untitled business", answers: assessment.answers, overrides: assessment.overrides } : null}
       initialUrl={sp.url ?? (assessment ? String(assessment.answers.website || "") : "")}
       autorun={sp.run === "1"}
-      moduleNames={Object.fromEntries(catalog.modules.map((m) => [m.id, m.name]))}
+      modules={catalog.modules.map(({ id, name, setup, monthly, active }) => ({ id, name, setup, monthly, active }))}
+      currency={catalog.settings.currency}
       pageSpeedOn={pageSpeedEnabled()}
     />
   );
