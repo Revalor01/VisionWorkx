@@ -160,3 +160,45 @@ qa({ id: "visionworkx/hub/review-flow", area: "Revalor Hub", title: "Free listin
     await Promise.all([api.dispose(), owner.dispose()]);
   }
 });
+
+qa({ id: "visionworkx/hub/upgrade-request", area: "Revalor Hub", title: "Owner asks to upgrade their existing listing: nothing is charged, nothing changes until they pay, and no duplicate requests" }, async ({ page, context, qaWorkspace }) => {
+  test.skip(!SECRET, "HUB_ADMIN_SECRET isn't set for this run");
+  const api = await adminApi();
+  const owner = await memberApi(qaWorkspace.owner);
+  const slug = `qa-hub-upgrade-${Date.now().toString(36)}`;
+  try {
+    const { error } = await modulesAdmin().from("vw_hub_listings").insert({
+      workspace_id: qaWorkspace.id, slug, business_name: "QA Hub Upgrade", status: "active", review_status: "approved", tier: "listing", city: "Dover", region: "DE", phone: "(302) 555-0199",
+    });
+    if (error) throw new Error(error.message);
+
+    await test.step("owner picks a plan on the Hub tab and sends the request", async () => {
+      await signIn(context, qaWorkspace.owner);
+      await page.goto(`/workspace/${qaWorkspace.slug}/hub`);
+      const card = page.getByTestId("hub-upgrade");
+      await expect(card).toContainText("Nothing is charged now");
+      await card.getByRole("radio", { name: /Hub Plus/ }).click();
+      await card.getByRole("button", { name: "Request upgrade" }).click();
+      await expect(page.getByTestId("hub-upgrade-pending")).toContainText("Upgrade to Hub Plus");
+      await page.reload();
+      await expect(page.getByTestId("hub-upgrade-pending")).toBeVisible();
+    });
+
+    await test.step("it's recorded as an upgrade of THIS listing; the plan hasn't changed", async () => {
+      const { data: rows } = await modulesAdmin().from("vw_hub_signups").select("kind, status, tier, workspace_id").eq("workspace_id", qaWorkspace.id);
+      expect(rows).toEqual([{ kind: "upgrade", status: "enquiry", tier: "plus", workspace_id: qaWorkspace.id }]);
+      const { data: l } = await modulesAdmin().from("vw_hub_listings").select("tier").eq("slug", slug).single();
+      expect(l?.tier).toBe("listing");
+    });
+
+    await test.step("no second request, from the owner or the admin", async () => {
+      expect((await owner.post(`/api/workspace/${qaWorkspace.slug}/hub/upgrade`, { data: { plan: "pro" } })).status()).toBe(409);
+      expect((await api.post(`/api/admin/hub/tenants/${slug}/upgrade-link`, { data: { plan: "page" } })).status()).toBe(409);
+      expect((await api.post(`/api/admin/hub/tenants/${slug}/upgrade-link`, { data: { plan: "listing" } })).status()).toBe(400);
+      expect((await api.post(`/api/admin/hub/tenants/no-such-${slug}/upgrade-link`, { data: { plan: "page" } })).status()).toBe(404);
+    });
+  } finally {
+    await modulesAdmin().from("vw_hub_signups").delete().eq("workspace_id", qaWorkspace.id).eq("kind", "upgrade");
+    await Promise.all([api.dispose(), owner.dispose()]);
+  }
+});

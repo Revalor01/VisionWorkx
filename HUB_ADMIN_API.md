@@ -153,6 +153,23 @@ Per month, oldest first. Query: `months` 1–24 (default 6).
 - Months before `tracking.since` are `null` (show "—"), never 0.
 - Lead counts use at most 20,000 submissions per request.
 
+## Upgrade an existing listing (paid)
+
+`POST /tenants/<slug>/upgrade-link` with `{ "plan": "page" | "plus" | "pro", "billing"?: "monthly" | "yearly" }`
+
+- Emails the listing's owner a payment link for that plan; the link is approved at once.
+- On the payment page they review the Terms and pay through Stripe. Paying raises **this** listing's tier.
+- Nothing changes and nothing is charged until they pay.
+- When the paid plan ends, the listing drops back to the free Hub Listing tier instead of being hidden.
+- Returns `201 { signup_id, pay_url, emailed }`.
+- `400`: not a paid plan, or not a step up from the current tier.
+- `404`: no such tenant.
+- `409`: an upgrade is already waiting for payment, the listing already has a paid plan, or there's no owner login to bill.
+
+**Change tier is not billing.** `PATCH /tenants/<slug>` `{ tier }` switches features on at once and charges nobody. Use it for comps and fixes only. Paid tiers should come from `upgrade-link` or Get listed.
+
+Owners can also ask for an upgrade themselves from their Hub tab. That creates the same kind of request, waiting in Signups as an `enquiry` with `kind: "upgrade"`; approving it emails the payment link.
+
 ## Funnel
 
 ### `GET /funnel`
