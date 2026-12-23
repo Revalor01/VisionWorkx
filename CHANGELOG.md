@@ -9,6 +9,12 @@ Notable changes to VisionWorkx, newest first.
   - The order summary and agreement box stay dark-on-white for full-contrast disclosures.
   - A "Just want the free listing? Get Listed FREE →" link points to `/join`.
   - Colours only: prices, plan details, the order summary, Terms wording and checkout are unchanged. No migration.
+- **Revalor Hub: paid upgrades of an existing listing.**
+  - **Owners:** an "Upgrade your listing" card on the Hub tab. Nothing is charged until they pay the emailed link.
+  - **Admin:** new `POST /api/admin/hub/tenants/<slug>/upgrade-link`.
+  - **On payment:** the existing listing's tier is raised; before, a paid Get listed signup always created a second business. When a paid upgrade ends, the listing goes back to free instead of being hidden.
+  - **Prices and Terms:** unchanged; the existing payment page is reused.
+  - **Migration:** `20261223000020_vw_hub_signup_kind.sql`.
 
 - **Revalor Hub 2.0, part D: usage counts.** Privacy-friendly event counts: no cookies, no third-party script, nothing personal stored, bots and QA visits skipped.
   - **What's counted:**

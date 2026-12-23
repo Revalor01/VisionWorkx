@@ -178,6 +178,17 @@ connects it on Vercel (`provisionSiteDomain`, team id defaults to the Revalor te
 placements are ended not removed. QA: `qa/products/visionworkx/hub-admin.qa.ts` (lifecycle test skips when
 `HUB_ADMIN_SECRET` isn't in the run's env).
 
+## Paid upgrades of an existing listing
+
+`vw_hub_signups.kind` is `new` (Get listed: paying creates the workspace and listing) or `upgrade` (an existing listing: paying raises its tier).
+
+- **Owner:** the Hub tab's "Upgrade your listing" card posts to `POST /api/workspace/<slug>/hub/upgrade`. That creates an `enquiry` and emails the team.
+- **Admin:** `POST /api/admin/hub/tenants/<slug>/upgrade-link` creates the request already approved and emails the owner the payment link.
+- **Paying and ending:** both use the existing `/pay/<token>` page, with Terms acceptance and Stripe Checkout. The webhook's `completeHubCheckout` calls `applyPaidTier`. When the plan ends, `endPlanOnListing` drops an upgrade back to `listing`; a `new` signup's listing is paused as before.
+- **One open upgrade per listing:** enforced by a partial unique index.
+- **Code:** `lib/hub/upgrade.ts` (pure) and `lib/hub/upgradeServer.ts`.
+- **Admin Change tier** (`PATCH { tier }`) never bills anyone.
+
 ## Env vars (optional; safe defaults)
 | Var | Where | Default |
 |---|---|---|
