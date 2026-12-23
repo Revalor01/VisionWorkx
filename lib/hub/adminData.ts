@@ -7,11 +7,12 @@ import { testWorkspaceIds } from "@/lib/modules/testWorkspaces";
 import { hubUrl } from "./host";
 import { siteOrigin } from "./sites";
 import { can } from "./tiers";
+import type { ReviewStatus } from "./review";
 import type { HubStatus, HubTier } from "./types";
 
 export const TENANT_COLUMNS =
   "workspace_id, slug, business_name, tier, status, subdomain, custom_domain, template_key, theme, is_sample, veteran_owned, " +
-  "city, region, phone, email, created_at, updated_at";
+  "city, region, phone, email, review_status, submitted_at, reviewed_at, review_note, signup_source, created_at, updated_at";
 
 export interface TenantRow {
   workspace_id: string;
@@ -29,6 +30,11 @@ export interface TenantRow {
   region: string | null;
   phone: string | null;
   email: string | null;
+  review_status: ReviewStatus;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  signup_source: "admin" | "join";
   created_at: string;
   updated_at: string;
 }

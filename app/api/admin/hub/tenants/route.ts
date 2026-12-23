@@ -3,10 +3,11 @@ import { modulesServiceClient } from "@/lib/modules/supabase";
 import { parseCreate, STATUSES, TIERS } from "@/lib/hub/admin";
 import { bad, createTenant, hubAdminGate, ok } from "@/lib/hub/adminServer";
 import { categoriesByWorkspace, getTenant, leadCounts, links, membersByWorkspace, TENANT_COLUMNS, testWorkspaceIds, type TenantRow } from "@/lib/hub/adminData";
+import { REVIEW_STATUSES, type ReviewStatus } from "@/lib/hub/review";
 import type { HubStatus, HubTier } from "@/lib/hub/types";
 
 // Hub admin API — see HUB_ADMIN_API.md.
-// GET  /api/admin/hub/tenants?status=&tier=&q=&samples=include|exclude|only
+// GET  /api/admin/hub/tenants?status=&tier=&review=&q=&samples=include|exclude|only
 // POST /api/admin/hub/tenants  { business_name, slug?, tier?, template_key?, city?, region?, phone?, email?, categories?, owner_email?, workspace_slug? }
 
 export async function GET(req: NextRequest) {
@@ -24,6 +25,11 @@ export async function GET(req: NextRequest) {
   if (tier) {
     if (!TIERS.includes(tier as HubTier)) return bad(`tier must be one of ${TIERS.join(", ")}.`);
     query = query.eq("tier", tier);
+  }
+  const review = sp.get("review");
+  if (review) {
+    if (!REVIEW_STATUSES.includes(review as ReviewStatus)) return bad(`review must be one of ${REVIEW_STATUSES.join(", ")}.`);
+    query = query.eq("review_status", review);
   }
   const samples = sp.get("samples") ?? "include";
   if (samples === "exclude") query = query.eq("is_sample", false);

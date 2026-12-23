@@ -37,13 +37,16 @@ Content-Type: application/json            (POST / PATCH)
 | placement `type` | `featured` (Hub home) · `category_top` (top of a category; needs `category_slug`) · `spotlight` |
 | `profile_url` | Directory page, e.g. `https://directory.revalorllc.com/b/joes-plumbing` |
 | `site_url` | Microsite, or `null` when the tier has none or no subdomain is set |
+| `review_status` | `incomplete` (free /join signup, owner still filling it in) · `pending` (owner submitted it: **your review queue**) · `needs_changes` (sent back with `review_note`) · `approved`. Listings Revalor creates start `approved`. |
+| `signup_source` | `admin` (made by Revalor or a paid signup) · `join` (free self-serve signup) |
+| `submitted_at` / `reviewed_at` / `review_note` | When the owner last submitted, when Revalor last decided, Revalor's note to the owner (≤1000 chars) |
 
 ---
 
 ## Tenants
 
 ### `GET /tenants`
-List tenants, sorted by name. Query (all optional): `status`, `tier`, `q` (name contains, max 100 chars),
+List tenants, sorted by name. Query (all optional): `status`, `tier`, `review` (a `review_status`; `review=pending` is the review queue), `q` (name contains, max 100 chars),
 `samples=include|exclude|only` (default `include`; sample listings are Revalor's demos). Returns at most
 1000 tenants. (`tests=include` also shows QA test tenants — for the test suite only.)
 
@@ -53,6 +56,7 @@ List tenants, sorted by name. Query (all optional): `status`, `tier`, `q` (name 
   "tier": "microsite", "status": "active", "subdomain": "test", "custom_domain": null,
   "template_key": "trades", "theme": { "preset": "established" }, "is_sample": true, "veteran_owned": true,
   "city": "Dover", "region": "DE", "phone": "(302) 555-0101", "email": null,
+  "review_status": "approved", "submitted_at": null, "reviewed_at": null, "review_note": null, "signup_source": "admin",
   "created_at": "2026-12-16T…", "updated_at": "2026-12-16T…",
   "profile_url": "https://directory.revalorllc.com/b/harbor-line-plumbing",
   "site_url": "https://test.sites.revalorllc.com",
@@ -125,6 +129,18 @@ Query: `limit` 1–100 (default 50), `before=<created_at of the last lead you ha
 `data` keys are whatever the form asked for. (Paging is by `created_at`; two leads with the exact same
 timestamp at a page boundary could be skipped — rare enough to ignore for admin views.) `status` is `new|contacted|won|lost`. `next_before` is `null` on
 the last page.
+
+### `POST /tenants/<slug>/review`
+Decide a submitted free listing. Body: `{ "action": "approve" }` or `{ "action": "send_back", "note": "Please add your hours." }`
+(note required, ≤1000 chars).
+- **approve** (from `pending`, `needs_changes` or `incomplete`): `review_status` → `approved`, `status` → `active` (public now).
+- **send_back** (only from `pending`): `review_status` → `needs_changes` with the note; the owner sees it on their Hub tab and can resubmit.
+- The owners get an email either way (QA addresses skipped).
+- 409 when the listing isn't in a state that allows the action, or changed meanwhile.
+
+`{ "tenant": { "slug", "status", "review_status", "reviewed_at", "review_note" }, "emailed": 1 }`
+
+`PATCH /tenants/<slug>` with `status: "active"` also marks a not-yet-approved listing `approved`.
 
 ### `GET /tenants/<slug>/analytics`
 Per month, oldest first. Query: `months` 1–24 (default 6).

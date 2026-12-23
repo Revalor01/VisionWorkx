@@ -64,7 +64,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const t = await getTenant(db, (await params).slug);
   if (!t) return bad("No tenant with that slug.", 404);
 
-  const { error } = await db.from("vw_hub_listings").update(p.value).eq("workspace_id", t.workspace_id);
+  // Turning a listing on by hand counts as approving it, so the owner's status card stays right.
+  const review = p.value.status === "active" && t.review_status !== "approved" ? { review_status: "approved", reviewed_at: new Date().toISOString(), review_note: null } : {};
+  const { error } = await db.from("vw_hub_listings").update({ ...p.value, ...review }).eq("workspace_id", t.workspace_id);
   if (error) {
     if (error.code === "23505") return bad("That subdomain is already used by another tenant.", 409);
     if (error.code === "23514") return bad("That value isn't allowed (reserved or badly formed).");

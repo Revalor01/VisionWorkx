@@ -1,6 +1,6 @@
 import { request } from "@playwright/test";
 import { expect, qa, test } from "../../lib/qa";
-import { memberApi, modulesAdmin, target } from "../../lib/modules";
+import { memberApi, modulesAdmin, signIn, target } from "../../lib/modules";
 
 // Revalor Hub admin API (HUB_ADMIN_API.md): bearer HUB_ADMIN_SECRET or the operator's
 // admin sign-in. The tenant created here is marked is_test at once and deleted after.
@@ -80,5 +80,65 @@ qa({ id: "visionworkx/hub/admin-api-lifecycle", area: "Revalor Hub", title: "Adm
   } finally {
     if (workspaceId) await modulesAdmin().from("vw_workspaces").delete().eq("id", workspaceId);
     await api.dispose();
+  }
+});
+
+qa({ id: "visionworkx/hub/review-flow", area: "Revalor Hub", title: "Free listing: owner submits, Revalor sends it back with a note, owner resubmits, Revalor approves and it goes live" }, async ({ page, context, qaWorkspace }) => {
+  test.skip(!SECRET, "HUB_ADMIN_SECRET isn't set for this run");
+  const api = await adminApi();
+  const owner = await memberApi(qaWorkspace.owner);
+  const slug = `qa-hub-review-${Date.now().toString(36)}`;
+  try {
+    // Shaped like a fresh /join signup: private draft, incomplete, no description or category yet.
+    const { error } = await modulesAdmin().from("vw_hub_listings").insert({
+      workspace_id: qaWorkspace.id, slug, business_name: "QA Hub Review", status: "draft", review_status: "incomplete", signup_source: "join", city: "Dover", region: "DE", phone: "(302) 555-0199",
+    });
+    if (error) throw new Error(error.message);
+
+    await test.step("an unfinished listing can't be submitted and isn't public", async () => {
+      const res = await owner.post(`/api/workspace/${qaWorkspace.slug}/hub/submit`, { data: {} });
+      expect(res.status()).toBe(400);
+      expect((await res.json()).gaps).toEqual(expect.arrayContaining(["A category"]));
+      expect((await page.goto(`/hub/b/${slug}`))?.status()).toBe(404);
+      expect((await api.post(`/api/admin/hub/tenants/${slug}/review`, { data: { action: "send_back", note: "x" } })).status()).toBe(409);
+    });
+
+    await test.step("owner finishes it and submits from the Hub tab", async () => {
+      const { data: cat } = await modulesAdmin().from("vw_hub_categories").select("id").eq("slug", "plumbing").single();
+      await modulesAdmin().from("vw_hub_listings").update({ about: "Automated QA listing used to test the review flow. Safe to ignore." }).eq("workspace_id", qaWorkspace.id);
+      await modulesAdmin().from("vw_hub_listing_categories").insert({ workspace_id: qaWorkspace.id, category_id: cat!.id, is_primary: true });
+      await signIn(context, qaWorkspace.owner);
+      await page.goto(`${target()}/workspace/${qaWorkspace.slug}/hub`);
+      await expect(page.getByTestId("hub-review-card")).toContainText("Finish your listing");
+      await page.getByTestId("hub-submit-review").click();
+      await expect(page.getByTestId("hub-review-card")).toContainText("Submitted for review");
+      await expect(page.getByTestId("hub-submit-review")).toHaveCount(0);
+      expect((await owner.post(`/api/workspace/${qaWorkspace.slug}/hub/submit`, { data: {} })).status()).toBe(409);
+    });
+
+    await test.step("the review queue lists it; Revalor sends it back with a note", async () => {
+      const q = await (await api.get("/api/admin/hub/tenants?review=pending&tests=include")).json();
+      expect(q.tenants.some((t: { slug: string }) => t.slug === slug)).toBe(true);
+      expect((await api.post(`/api/admin/hub/tenants/${slug}/review`, { data: { action: "send_back" } })).status()).toBe(400);
+      const res = await api.post(`/api/admin/hub/tenants/${slug}/review`, { data: { action: "send_back", note: "Please add your hours." } });
+      expect(res.status()).toBe(200);
+      expect((await res.json()).tenant.review_status).toBe("needs_changes");
+      await page.reload();
+      await expect(page.getByTestId("hub-review-card")).toContainText("Please add your hours.");
+    });
+
+    await test.step("owner resubmits; Revalor approves and it goes live", async () => {
+      await page.getByTestId("hub-submit-review").click();
+      await expect(page.getByTestId("hub-review-card")).toContainText("Submitted for review");
+      const res = await api.post(`/api/admin/hub/tenants/${slug}/review`, { data: { action: "approve" } });
+      expect(res.status()).toBe(200);
+      expect((await res.json()).tenant).toMatchObject({ status: "active", review_status: "approved" });
+      await page.reload();
+      await expect(page.getByTestId("hub-review-card")).toContainText("Your listing is live");
+      expect((await page.goto(`/hub/b/${slug}`))?.status()).toBe(200);
+      expect((await api.post(`/api/admin/hub/tenants/${slug}/review`, { data: { action: "approve" } })).status()).toBe(409);
+    });
+  } finally {
+    await Promise.all([api.dispose(), owner.dispose()]);
   }
 });
