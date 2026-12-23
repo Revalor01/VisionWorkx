@@ -47,7 +47,13 @@ export type CreateTenantResult =
  * Creates a Hub tenant (workspace + draft listing + categories) and invites the owner. Shared by
  * POST /api/admin/hub/tenants and by the paid signup flow. `v` must already be validated (parseCreate).
  */
-export async function createTenant(db: SupabaseClient, v: CreateTenant, inviteRedirectTo: string): Promise<CreateTenantResult> {
+export interface CreateTenantOptions {
+  /** Free /join signup: the listing starts 'incomplete' (Revalor reviews it before it goes public) and
+   *  this existing login is made the owner directly instead of being sent an invite. */
+  join?: { ownerUserId: string };
+}
+
+export async function createTenant(db: SupabaseClient, v: CreateTenant, inviteRedirectTo: string, opts: CreateTenantOptions = {}): Promise<CreateTenantResult> {
   if (await getTenant(db, v.slug)) return { ok: false, error: "That slug is taken.", status: 409 };
 
   // Workspace: an existing one (must not already be in the Hub) or a new one.
@@ -84,6 +90,7 @@ export async function createTenant(db: SupabaseClient, v: CreateTenant, inviteRe
     region: v.region,
     phone: v.phone,
     email: v.email,
+    ...(opts.join ? { review_status: "incomplete", signup_source: "join" } : {}),
   });
   if (listingError) {
     if (createdWorkspace) await db.from("vw_workspaces").delete().eq("id", workspaceId); // undo the half-made tenant
@@ -98,7 +105,15 @@ export async function createTenant(db: SupabaseClient, v: CreateTenant, inviteRe
   }
 
   let invite: { ok: boolean; invited?: boolean; error?: string } | null = null;
-  if (v.owner_email) {
+  if (opts.join) {
+    const { error } = await db.from("vw_workspace_members").upsert({ workspace_id: workspaceId, user_id: opts.join.ownerUserId, role: "owner" });
+    if (error) {
+      // No owner means nobody could ever reach it: undo the half-made tenant.
+      await db.from("vw_hub_listings").delete().eq("workspace_id", workspaceId);
+      if (createdWorkspace) await db.from("vw_workspaces").delete().eq("id", workspaceId);
+      return { ok: false, error: "Couldn't set up the owner.", status: 500 };
+    }
+  } else if (v.owner_email) {
     const r = await inviteMember(db, workspaceId, v.owner_email, "owner", inviteRedirectTo);
     invite = r.ok ? { ok: true, invited: r.invited } : { ok: false, error: r.error };
   }
