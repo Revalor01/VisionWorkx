@@ -4,6 +4,11 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Revalor Hub: Get listed (paid plans) in the Hub 2.0 dark look.**
+  - Plans, add-ons, checklist and the summary sidebar now use the navy/cyan design.
+  - The order summary and agreement box stay dark-on-white for full-contrast disclosures.
+  - A "Just want the free listing? Get Listed FREE →" link points to `/join`.
+  - Colours only: prices, plan details, the order summary, Terms wording and checkout are unchanged. No migration.
 - **Revalor Hub: paid upgrades of an existing listing.**
   - **Owners:** an "Upgrade your listing" card on the Hub tab. Nothing is charged until they pay the emailed link.
   - **Admin:** new `POST /api/admin/hub/tenants/<slug>/upgrade-link`.

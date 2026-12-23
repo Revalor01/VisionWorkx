@@ -226,3 +226,48 @@
 .h2-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .h2-join-form .h2-field:focus-within { border-color: var(--h2-accent); }
 @media (max-width: 400px) { .h2-join-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Get listed (/get-listed, paid plans): the Hub 2.0 dark look. Colours and surfaces only:
+   prices, plan details, the order summary and the agreement wording are unchanged. The
+   agreement box stays light on purpose so the disclosures read at full contrast. */
+.hub-root .gl { background: var(--h2-bg); color: var(--h2-text); }
+.hub-root .gl h2, .hub-root .gl h3 { color: #fff; }
+.hub-root .gl .hub-sub { color: var(--h2-muted); }
+.hub-root .gl-hero { background: linear-gradient(180deg, #0a1628, var(--h2-bg)); border-bottom: 1px solid var(--h2-line); }
+.hub-root .gl-hero p { color: var(--h2-muted); }
+.hub-root .gl-hero a.gl-back { color: var(--h2-muted); }
+.hub-root .gl-hero a.gl-compare, .hub-root .gl-hero a.gl-free { color: var(--h2-accent); font-weight: 600; }
+.hub-root .gl-steps li { background: var(--h2-surface); border-color: var(--h2-line); }
+.hub-root .gl-steps span { background: var(--h2-accent); color: var(--h2-accent-ink); }
+.hub-root .gl-toggle { background: var(--h2-surface); border-color: var(--h2-line); }
+.hub-root .gl-toggle button { color: var(--h2-muted); }
+.hub-root .gl-toggle button[aria-pressed="true"] { background: var(--h2-accent); color: var(--h2-accent-ink); }
+.hub-root .gl-plan, .hub-root .gl-addons, .hub-root .gl-progress, .hub-root .gl-group { background: var(--h2-surface); border-color: var(--h2-line); color: var(--h2-text); }
+.hub-root .gl-plan.on { border-color: var(--h2-accent); box-shadow: 0 20px 44px -24px rgba(56, 189, 248, 0.55); }
+.hub-root .gl-pop { background: var(--h2-accent); color: var(--h2-accent-ink); }
+.hub-root .gl-blurb, .hub-root .gl-price span, .hub-root .gl-setup, .hub-root .gl-addons > p, .hub-root .gl-group-head, .hub-root .gl-item small, .hub-root .gl-progress > div:first-child { color: var(--h2-muted); }
+.hub-root .gl-price strong, .hub-root .gl-progress strong, .hub-root .gl-addon-grid strong { color: #fff; }
+.hub-root .gl-plan li svg { color: var(--h2-accent); }
+.hub-root .gl-pick { background: transparent; color: var(--h2-text); border-color: rgba(238, 243, 249, 0.3); }
+.hub-root .gl-plan.on .gl-pick { background: var(--h2-accent); color: var(--h2-accent-ink); border-color: var(--h2-accent); }
+.hub-root .gl-addon-grid button { background: var(--h2-bg); border-color: var(--h2-line); color: var(--h2-text); }
+.hub-root .gl-addon-grid button.on { background: rgba(56, 189, 248, 0.1); border-color: var(--h2-accent); }
+.hub-root .gl-addon-grid span { color: var(--h2-muted); }
+.hub-root .gl-bar { background: var(--h2-bg); }
+.hub-root .gl-bar i { background: var(--h2-accent); }
+.hub-root .gl-item { border-top-color: var(--h2-line); }
+.hub-root .gl-item b { color: #fff; }
+.hub-root .gl-item b.done { color: var(--h2-muted); }
+.hub-root .gl-item input { accent-color: var(--h2-accent); }
+.hub-root .gl-aside { background: var(--h2-surface-2); border: 1px solid var(--h2-line); }
+.hub-root .gl-aside dl > div, .hub-root .gl-form, .hub-root .gl-thanks { border-color: var(--h2-line); }
+.hub-root .gl-aside dt, .hub-root .gl-due small, .hub-root .gl-thanks p { color: var(--h2-muted); }
+.hub-root .gl-form label { color: var(--h2-text); }
+.hub-root .gl-form input[type="text"], .hub-root .gl-form input[type="email"], .hub-root .gl-form input[type="tel"] { background: var(--h2-bg); color: #fff; border-color: var(--h2-line); }
+.hub-root .gl-form input:focus-visible { outline: 3px solid var(--h2-accent); outline-offset: 1px; }
+.hub-root .gl-form .hub-btn-copper { background: var(--h2-accent); color: var(--h2-accent-ink); border-color: var(--h2-accent); }
+.hub-root .gl-check a { color: #0369a1; }
+/* The agreement box keeps dark text on white (full contrast for the disclosures). */
+.hub-root .gl .gl-agree, .hub-root .gl .gl-agree label.gl-check, .hub-root .gl .gl-agree dd, .hub-root .gl .gl-agree p, .hub-root .gl .gl-agree h5 { color: #0b1a33; }
+.hub-root .gl .gl-agree dt { color: #4a5568; }
+.hub-root .gl .gl-agree dl > div { border-color: #e6e9f2; }

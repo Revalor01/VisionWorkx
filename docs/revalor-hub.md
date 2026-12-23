@@ -79,7 +79,7 @@ Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> R
 
 ## Hub 2.0 design (part A)
 
-- **Look:** `app/hub/hub2.css` (`h2-*` classes, tokens `--h2-*`) is the dark shell for the header, footer, home, `/for-business` and `/pricing`. `hub.css` still styles business pages (their four designs), Get listed and legal pages.
+- **Look:** `app/hub/hub2.css` (`h2-*` classes, tokens `--h2-*`) is the dark shell for the header, footer, home, `/for-business` and `/pricing`. `hub.css` still styles business pages (their four designs) and legal pages. Get listed keeps its `gl-*` layout from `hub.css`, recoloured dark by the `.hub-root .gl` overrides at the end of `hub2.css`; the agreement box stays dark-on-white on purpose.
 - **Header:** `app/hub/_components/SiteHeader.tsx` (client: mobile menu, Escape closes it). Links are built on the server in `app/hub/layout.tsx`.
 - **Free CTA:** every "Get Listed FREE" uses `HUB_JOIN_PATH` (`lib/hub/config.ts`), which is `/join` (part B). Paid plans still go through `/get-listed`.
 - **Sign In:** `hubSignInUrl()` goes to `<NEXT_PUBLIC_APP_URL>/workspace/login`. Hub hosts don't share cookies with the app host, so owners sign in there.
