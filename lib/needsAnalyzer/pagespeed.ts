@@ -61,7 +61,7 @@ export function pageSpeedIssues(p: PageSpeedResult): SiteIssue[] {
   else if (perf !== null && perf < 80)
     out.push({ id: "ps-performance", severity: "medium", title: `Could be faster on phones (Google score ${perf}/100)`, detail: "Google's test shows room to make the site load faster on phones." });
   if (p.scores.seo !== null && p.scores.seo < 80)
-    out.push({ id: "ps-seo", severity: "medium", title: `Search basics missing (Google SEO score ${p.scores.seo}/100)`, detail: "Google's test found basic search-engine setup missing, which makes the business harder to find." });
+    out.push({ id: "ps-seo", severity: "medium", title: `Technical SEO basics missing (Google score ${p.scores.seo}/100)`, detail: "Google's test found basic search-engine setup missing, which makes the business harder to find." });
   if (p.scores.accessibility !== null && p.scores.accessibility < 80)
     out.push({ id: "ps-accessibility", severity: "low", title: `Hard to use for some visitors (accessibility ${p.scores.accessibility}/100)`, detail: "Some visitors, such as those with poor eyesight, will find parts of the site hard to use." });
   return out;

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_CATALOG, DEFAULT_ECOSYSTEM } from "./defaults";
+import { DEFAULT_CATALOG, DEFAULT_ECOSYSTEM, withNewModules } from "./defaults";
 import type { Answers, Assessment, AssessmentSummary, Catalog, Ecosystem, Overrides } from "./types";
 
 // Needs Analyzer tables (vw_na_*) in the MAIN VisionWorkx project. Untyped client,
@@ -20,7 +20,7 @@ export async function loadSettings(db: SupabaseClient): Promise<{ catalog: Catal
   const { data } = await db.from("vw_na_settings").select("key, value");
   const rows = Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value]));
   return {
-    catalog: (rows.catalog as Catalog) ?? DEFAULT_CATALOG,
+    catalog: rows.catalog ? withNewModules(rows.catalog as Catalog) : DEFAULT_CATALOG,
     ecosystem: (rows.ecosystem as Ecosystem) ?? DEFAULT_ECOSYSTEM,
   };
 }

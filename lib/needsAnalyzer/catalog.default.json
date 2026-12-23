@@ -597,6 +597,71 @@
         "auth-client",
         "store-platform"
       ]
+    },
+    {
+      "id": "seo-foundations",
+      "name": "SEO Foundations Fix",
+      "category": "Service",
+      "phase": 1,
+      "setup": 450,
+      "monthly": 0,
+      "effortHours": 6,
+      "hoursSavedPerWeek": 0,
+      "active": true,
+      "description": "Fixes the technical basics search engines rely on: indexing, sitemap, page addresses, headings, titles, descriptions, structured data and broken links.",
+      "requires": []
+    },
+    {
+      "id": "seo-tracking",
+      "name": "Search Tracking Setup",
+      "category": "Service",
+      "phase": 1,
+      "setup": 225,
+      "monthly": 0,
+      "effortHours": 3,
+      "hoursSavedPerWeek": 0,
+      "active": true,
+      "description": "Installs visitor analytics and helps set up Google Search Console, so you can see how people find and use the site.",
+      "requires": []
+    },
+    {
+      "id": "seo-service-pages",
+      "name": "Service Page Pack (3 pages)",
+      "category": "Service",
+      "phase": 2,
+      "setup": 1200,
+      "monthly": 0,
+      "effortHours": 16,
+      "hoursSavedPerWeek": 0,
+      "active": true,
+      "description": "Three new pages, each about one of your main services or industries.",
+      "requires": []
+    },
+    {
+      "id": "seo-local",
+      "name": "Local Search Setup",
+      "category": "Service",
+      "phase": 1,
+      "setup": 375,
+      "monthly": 0,
+      "effortHours": 5,
+      "hoursSavedPerWeek": 0,
+      "active": true,
+      "description": "Sets up local search basics: your Google Business Profile (where eligible), consistent contact details and local business data on the site.",
+      "requires": []
+    },
+    {
+      "id": "seo-care",
+      "name": "SEO Care",
+      "category": "Service",
+      "phase": 2,
+      "setup": 0,
+      "monthly": 150,
+      "effortHours": 2,
+      "hoursSavedPerWeek": 0,
+      "active": true,
+      "description": "Optional monthly upkeep: checking the site for new problems, small content updates and a short report.",
+      "requires": []
     }
   ]
 }

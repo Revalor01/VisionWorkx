@@ -75,12 +75,14 @@ It's remembered per browser.
 
 ## Website check
 
-**Website check** in the Needs Analyzer nav (`/admin/needs-analyzer/website`,
-hidden in Client mode). Enter a business's address and it reads the home page
-plus the site's navigation "tabs" and other useful same-site links (contact,
-booking, pricing, services, about) — up to `MAX_EXTRA_PAGES` pages (default 12,
-tunable via `NEEDS_ANALYZER_MAX_PAGES`, hard-capped at 20), fetched a few at a
-time. It then reports:
+**Website check** in the Needs Analyzer nav (`/admin/needs-analyzer/website`).
+Enter a business's address and it reads the home page, then `robots.txt`, the
+sitemap and up to 9 more same-site pages (`MAX_EXTRA_PAGES` in `crawl.ts`;
+`NEEDS_ANALYZER_MAX_PAGES` can lower it), sitemap addresses first, then links.
+It obeys `robots.txt`: if that blocks the home page, only the page you entered is
+read and the block is reported; if `robots.txt` can't be fetched, nothing more
+is crawled. The crawl has a 30-second limit and a page that fails is skipped
+("N of M pages read"). It then reports:
 
 - the platform / what built the site — WordPress, Squarespace, Wix, Webflow,
   Shopify, GoDaddy, Framer, Weebly, Duda, HubSpot, Ghost, Joomla, Drupal, Carrd,
@@ -105,13 +107,35 @@ Each check is saved; the screen lists recent ones. From an assessment, the
 Business section of the questionnaire and Internal notes show the latest check
 with *Check website* / *Check again* / *View check*.
 
+**SEO opportunities** (`lib/needsAnalyzer/seo.ts`). Five areas scored 0–100:
+technical, content, local, trust and tracking. Each finding has a status (pass,
+fail, unknown, not applicable), severity, evidence with the page address,
+business impact, fix and, where one fits, a catalog module. A score is the
+severity-weighted share of passes among passes and fails, so "unknown" never
+counts against a site; the overall figure averages the areas that have a score.
+Local is "not applicable" without an address, service area, local schema or map
+link. Service and industry pages are judged from headings and addresses, so read
+the evidence. Search Console is always "confirm with owner".
+
+Modules: SEO Foundations Fix (two or more technical failures above low
+severity), Search Tracking Setup (no analytics), Service Page Pack (several
+services sharing a page), Local Search Setup (local, no Google profile link),
+Review Request Automation (no reviews) and SEO Care (optional, only with another
+SEO module; not in the total). Saved catalogs get the new SEO modules appended on
+load (`withNewModules`) without changing existing entries. The offline app's
+catalog doesn't have them.
+
+**Client mode** shows only the SEO opportunities section of a check.
+
 **Prefill.** *Start assessment from this* creates an assessment with answers
 taken from the site (website, platform, lead sources, appointments/booking
 method, quotes, email list, current tools, Website observations). *Apply to
 assessment* fills only answers that are still empty (`applyPrefill` in
 `siteDetect.ts`), so nothing the operator entered is overwritten. The check only
 fills questionnaire answers; `rules.ts` and the scoring are untouched, so the
-plan still comes from the answers exactly as in the offline app.
+plan still comes from the answers exactly as in the offline app. The one
+addition: recommended SEO modules are ticked on the plan (`overrides.added`),
+except any you had removed.
 
 **Proposal.** Tick problems in a check to put them on the proposal. The Proposal
 tab and the client link show "What we found on <site>" with only the ticked
