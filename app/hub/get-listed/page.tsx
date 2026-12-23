@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { hubLinker } from "@/lib/hub/request";
 import { hubUrl } from "@/lib/hub/host";
 import GetListedClient from "./GetListedClient";
+import { HUB_JOIN_PATH } from "@/lib/hub/config";
 
 export const metadata: Metadata = {
   title: "Get your business listed",
@@ -11,5 +12,5 @@ export const metadata: Metadata = {
 
 export default async function GetListedPage() {
   const href = await hubLinker();
-  return <GetListedClient directoryHref={href("/")} compareHref={href("/microsite-vs-website")} legal={{ terms: href("/terms"), privacy: href("/privacy"), prohibited: href("/prohibited-businesses") }} />;
+  return <GetListedClient joinHref={href(HUB_JOIN_PATH)} directoryHref={href("/")} compareHref={href("/microsite-vs-website")} legal={{ terms: href("/terms"), privacy: href("/privacy"), prohibited: href("/prohibited-businesses") }} />;
 }

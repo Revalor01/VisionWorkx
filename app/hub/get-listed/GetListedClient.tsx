@@ -14,7 +14,7 @@ const STEPS = ["Choose a plan", "Gather your checklist", "Send it to us", "Appro
 
 export interface LegalHrefs { terms: string; privacy: string; prohibited: string }
 
-export default function GetListedClient({ directoryHref, compareHref, legal }: { directoryHref: string; compareHref: string; legal: LegalHrefs }) {
+export default function GetListedClient({ joinHref, directoryHref, compareHref, legal }: { joinHref?: string; directoryHref: string; compareHref: string; legal: LegalHrefs }) {
   const [planId, setPlanId] = useState<PlanId>("page");
   const [billing, setBilling] = useState<Billing>("monthly");
   const [addonId, setAddonId] = useState<AddonId>("none");
@@ -86,7 +86,8 @@ export default function GetListedClient({ directoryHref, compareHref, legal }: {
         <div className="hub-wrap">
           <a href={directoryHref} className="gl-back">← Back to the directory</a>
           <h1>Get your business on Revalor Hub</h1>
-          <p>Pick a plan, gather what’s on the checklist, and send it to us. We build your listing and microsite for you.{" "}<a href={compareHref} className="gl-compare">Microsite or full website? Compare →</a></p>
+          <p>Pick a plan, gather what’s on the checklist, and send it to us. We build your listing and microsite for you.{" "}<a href={compareHref} className="gl-compare">Microsite or full website? Compare →</a>
+            {joinHref ? <>{" "}<a href={joinHref} className="gl-free" data-testid="gl-free-link">Just want the free listing? Get Listed FREE →</a></> : null}</p>
           <ol className="gl-steps">
             {STEPS.map((s, i) => (
               <li key={s}><span>{i + 1}</span>{s}</li>

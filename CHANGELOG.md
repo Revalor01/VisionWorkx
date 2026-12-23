@@ -4,6 +4,12 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Revalor Hub: Get listed (paid plans) in the Hub 2.0 dark look.**
+  - Plans, add-ons, checklist and the summary sidebar now use the navy/cyan design.
+  - The order summary and agreement box stay dark-on-white for full-contrast disclosures.
+  - A "Just want the free listing? Get Listed FREE →" link points to `/join`.
+  - Colours only: prices, plan details, the order summary, Terms wording and checkout are unchanged. No migration.
+
 - **Revalor Hub 2.0, part D: usage counts.** Privacy-friendly event counts: no cookies, no third-party script, nothing personal stored, bots and QA visits skipped.
   - **What's counted:**
     - Profile views, plus Call / Directions / Website taps on profiles and listing cards.
