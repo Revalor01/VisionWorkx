@@ -226,7 +226,7 @@ describe("receptionist tools", () => {
 
 function msg(content: Anthropic.ContentBlock[], stop: Anthropic.Message["stop_reason"]): Anthropic.Message {
   return {
-    id: "m", type: "message", role: "assistant", model: "claude-haiku-4-5", content, stop_reason: stop, stop_sequence: null,
+    id: "m", type: "message", role: "assistant", model: "claude-haiku-5-5", content, stop_reason: stop, stop_sequence: null,
     usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
   } as unknown as Anthropic.Message;
 }
