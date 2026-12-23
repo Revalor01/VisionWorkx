@@ -77,6 +77,14 @@ Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> R
 - **Re-acceptance (built):** `lib/hub/legal/index.ts` has `MIN_ACCEPTED_TERMS_VERSION`, the oldest Terms version a customer can have accepted without being asked again. For a typo or contact fix, add a new version file and bump `CURRENT_TERMS_VERSION` only. For a **material** change (fees, renewal, refunds, arbitration, liability) also raise `MIN_ACCEPTED_TERMS_VERSION`: every `active` customer whose latest acceptance is older then sees a blocking prompt (`components/hub/HubTermsGate.tsx`) on their workspace Hub page, and agreeing writes a `reacceptance` row (`/api/workspace/<slug>/hub/terms`). Still to do for a material change: email customers 30 days before it takes effect (not automated).
 - **Acceptance record export (built):** `GET /api/admin/hub/signups/<id>/acceptance-record` (Hub admin gate, `HUB_ADMIN_SECRET`) returns every acceptance for that customer's email, the exact Terms/Privacy text for each version, and whether each text still matches the hash saved at the time. `?format=json` (default, downloads) or `?format=html` (printable; Save as PDF) for a Stripe dispute. The "Download acceptance record" button belongs on the revalor-admin Hub screens (Part 3).
 
+## Hub 2.0 design (part A)
+
+- **Look:** `app/hub/hub2.css` (`h2-*` classes, tokens `--h2-*`) is the dark shell for the header, footer, home, `/for-business` and `/pricing`. `hub.css` still styles business pages (their four designs), Get listed and legal pages.
+- **Header:** `app/hub/_components/SiteHeader.tsx` (client: mobile menu, Escape closes it). Links are built on the server in `app/hub/layout.tsx`.
+- **Free CTA:** every "Get Listed FREE" uses `HUB_JOIN_PATH` (`lib/hub/config.ts`). It is `/get-listed` for now and becomes `/join` with the free signup (part B).
+- **Sign In:** `hubSignInUrl()` goes to `<NEXT_PUBLIC_APP_URL>/workspace/login`. Hub hosts don't share cookies with the app host, so owners sign in there.
+- **Pricing page:** `/pricing` renders `PLANS` and `ADDONS` from `lib/hub/getListed.ts`. Change prices there (after revalor-admin `/pricing`), never on the page.
+
 ## Get listed page
 
 `app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the

@@ -31,6 +31,33 @@ qa({ id: "visionworkx/hub/home", area: "Revalor Hub", title: "Hub home shows sea
   await expect(page.getByTestId("hub-categories").getByRole("link").first()).toBeVisible();
 });
 
+qa({ id: "visionworkx/hub/nav-get-listed-free", area: "Revalor Hub", title: "Get Listed FREE is in the header on desktop and mobile; the menu opens", mobile: true }, async ({ page }) => {
+  await page.goto("/hub");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your business deserves to be discovered.");
+  const cta = page.getByTestId("hub-cta-get-listed");
+  await expect(cta).toBeVisible();
+  await expect(cta).toHaveAttribute("href", /\/get-listed$|\/join$/);
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await expect(page.getByRole("link", { name: "For Business" }).last()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
+  } else {
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Veteran-Owned" })).toBeVisible();
+  }
+});
+
+qa({ id: "visionworkx/hub/for-business-pricing", area: "Revalor Hub", title: "For Business and Plans & Pricing pages show the live plan prices", mobile: true }, async ({ page }) => {
+  await page.goto("/hub/for-business");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("deserves to be discovered");
+  await page.goto("/hub/pricing");
+  await expect(page.getByTestId("pricing-listing")).toContainText("Free");
+  await expect(page.getByTestId("pricing-page")).toContainText("$29");
+  await expect(page.getByTestId("pricing-plus")).toContainText("$855/year");
+  await expect(page.getByTestId("pricing-pro")).toContainText("$159");
+});
+
 qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profile renders with call link and structured data" }, async ({ page, qaWorkspace }) => {
   const slug = await addListing(qaWorkspace.id, "active");
   await page.goto(`/hub/b/${slug}`);

@@ -211,6 +211,8 @@ describe("sitemap and robots", () => {
     const xml = sitemapXml("https://hub.test", [{ slug: "a&b", updated_at: "2026-12-01T00:00:00Z" }], [{ slug: "plumbing" }]);
     expect(xml).toContain("<loc>https://hub.test</loc>");
     expect(xml).toContain("<loc>https://hub.test/c/plumbing</loc>");
+    expect(xml).toContain("<loc>https://hub.test/for-business</loc>");
+    expect(xml).toContain("<loc>https://hub.test/pricing</loc>");
     expect(xml).toContain("<loc>https://hub.test/b/a&amp;b</loc><lastmod>2026-12-01</lastmod>");
     expect(robotsTxt("https://hub.test")).toContain("Sitemap: https://hub.test/sitemap.xml");
   });
