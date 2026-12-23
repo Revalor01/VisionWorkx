@@ -4,6 +4,15 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Revalor Hub 2.0, part C: review before going live.**
+  - **Owners** see a status card on their Hub tab: Finish your listing, Submitted for review, Changes needed (with Revalor's note), Live, or Turned off.
+  - **Submit for review** first checks the published listing has a category, a description of at least 40 characters, a phone or email, and a town.
+  - **Admin API:** new `POST /api/admin/hub/tenants/<slug>/review` approves (the listing goes live) or sends it back with a note; owners are emailed. `GET /api/admin/hub/tenants?review=pending` is the queue, and tenant rows now include the review fields.
+  - Turning a listing on with `PATCH status: active` also marks it approved.
+  - No migration (part B added the columns), no env vars.
+  - The review queue screen in revalor-admin is a separate PR.
+  - **Full-width desktop layout:** Hub pages now fill the computer screen with a slim side margin (`--h2-gutter`, 2% of the width, min 16px) instead of stopping at 1440px; business pages run up to 2000px and legal text keeps its reading width. Phones unchanged.
+
 - **Revalor Hub 2.0, part B: free self-serve signup at `/join`.** Every "Get Listed FREE" button now goes to `/join`.
   - The form asks for name, business, email, category (optional), town and state, phone (optional), and the same Terms agreement box as Get listed.
   - A signup records the Terms acceptance, creates or reuses the login, and creates the workspace with a **private draft listing** marked `incomplete`.

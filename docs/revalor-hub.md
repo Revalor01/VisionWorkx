@@ -104,6 +104,23 @@ Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> R
   - None of these columns can be read from a browser.
 - **Known limit:** whoever types an email gets that inbox's login made owner of the new draft workspace. A draft is never public, and a third party can do this at most 3 times a day per email. The inbox owner gets the sign-in email and can ignore it.
 
+## Review flow (Hub 2.0 part C)
+
+- **Rules (pure, unit tested):** `lib/hub/review.ts`.
+  - `submissionGaps`: a listing needs a business name, a category, a description of at least 40 characters, a phone or email, and a town or service area.
+  - Also holds the status-card text, the admin action rules and the owner emails.
+- **Owner:**
+  - A status card at the top of `/workspace/<slug>/hub` (`components/hub/HubReviewCard.tsx`) shows one of: Finish your listing · Submitted for review · Changes needed (with Revalor's note) · Live · Turned off.
+  - **Submit for review** calls `POST /api/workspace/<slug>/hub/submit` (owners only). It needs the changes published first and nothing missing. It moves `incomplete`/`needs_changes` to `pending`, then emails admin@revalorllc.com (not for QA workspaces).
+  - A Revalor-made draft that's `approved` shows no card (a paid build in progress).
+  - Free-plan owners without a paid signup see an "upgrades" link to `/pricing`.
+- **Admin:**
+  - `GET /api/admin/hub/tenants?review=pending` is the queue.
+  - `POST /api/admin/hub/tenants/<slug>/review` approves (goes live) or sends back with a note; owners are emailed.
+  - Logic: `lib/hub/reviewServer.ts`. Contract: `HUB_ADMIN_API.md`.
+- **After approval:** edits an owner publishes on a live listing show straight away; they aren't re-reviewed.
+- **Tests:** QA `visionworkx/hub/review-flow` (needs `HUB_ADMIN_SECRET`, like the other admin API tests).
+
 ## Get listed page
 
 `app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the

@@ -13,6 +13,9 @@ import { getSignupForWorkspace, previewCancel } from "@/lib/hub/signupServer";
 import { latestAcceptedTermsVersion, reacceptanceRequired } from "@/lib/hub/acceptanceServer";
 import { CURRENT_TERMS_VERSION, LEGAL_PATHS } from "@/lib/hub/legal";
 import HubTermsGate from "@/components/hub/HubTermsGate";
+import HubReviewCard from "@/components/hub/HubReviewCard";
+import { canSubmit, reviewCard, submissionGaps } from "@/lib/hub/review";
+import { loadReviewInfo } from "@/lib/hub/reviewServer";
 
 export const metadata = { title: "Hub listing — VisionWorkx" };
 
@@ -33,6 +36,8 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
   const signup = await getSignupForWorkspace(workspace.id);
   const cancel = signup ? previewCancel(signup) : null;
   const mustAccept = signup ? reacceptanceRequired(signup.status, await latestAcceptedTermsVersion(signup.email)) : false;
+  const review = await loadReviewInfo(workspace.id);
+  const card = review ? reviewCard(state.status, review.review_status, review.review_note) : null;
   return (
     <>
       {mustAccept ? (
@@ -40,6 +45,16 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
           slug={workspace.slug}
           version={CURRENT_TERMS_VERSION}
           links={{ terms: hubUrl(LEGAL_PATHS.terms), privacy: hubUrl(LEGAL_PATHS.privacy), prohibited: hubUrl(LEGAL_PATHS.prohibited) }}
+        />
+      ) : null}
+      {card && review ? (
+        <HubReviewCard
+          slug={workspace.slug}
+          card={card}
+          canSubmit={state.status !== "active" && canSubmit(review.review_status)}
+          gaps={submissionGaps(state.live)}
+          profileUrl={state.status === "active" ? hubUrl(`/b/${state.slug}`) : null}
+          pricingUrl={state.tier === "listing" && !signup ? hubUrl("/pricing") : null}
         />
       ) : null}
       {signup ? (
