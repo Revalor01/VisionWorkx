@@ -11,6 +11,7 @@ Notable changes to VisionWorkx, newest first.
   - Turning a listing on with `PATCH status: active` also marks it approved.
   - No migration (part B added the columns), no env vars.
   - The review queue screen in revalor-admin is a separate PR.
+  - **Full-width desktop layout:** Hub pages now fill the computer screen with a slim side margin (`--h2-gutter`, 2% of the width, min 16px) instead of stopping at 1440px; business pages run up to 2000px and legal text keeps its reading width. Phones unchanged.
 
 - **Revalor Hub 2.0, part B: free self-serve signup at `/join`.** Every "Get Listed FREE" button now goes to `/join`.
   - The form asks for name, business, email, category (optional), town and state, phone (optional), and the same Terms agreement box as Get listed.
