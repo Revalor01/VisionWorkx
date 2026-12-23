@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
-import { HUB_DESCRIPTION, HUB_NAME, HUB_TAGLINE } from "@/lib/hub/config";
+import { HUB_DESCRIPTION, HUB_JOIN_PATH, HUB_NAME, HUB_TAGLINE, hubSignInUrl } from "@/lib/hub/config";
 import { hubOrigin } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
-import { LogoMark } from "./_components/Icons";
+import SiteHeader, { type NavLink } from "./_components/SiteHeader";
 import "./hub.css";
+import "./hub2.css";
 
 const display = Red_Hat_Display({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-hub-display", display: "swap" });
 const text = Red_Hat_Text({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-hub-text", display: "swap" });
@@ -20,65 +21,62 @@ export const metadata: Metadata = {
 
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
   const href = await hubLinker();
+  const home = href("/");
+  const join = href(HUB_JOIN_PATH);
+  const links: NavLink[] = [
+    { label: "Discover", href: href("/search") },
+    { label: "Categories", href: `${home}#categories` },
+    { label: "Veteran-Owned", href: `${href("/search")}?veteran=1` },
+    { label: "For Business", href: href("/for-business") },
+  ];
   return (
     <div className={`${display.variable} ${text.variable} hub-root`} style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <header className="hub-header hub-pad">
-        <nav className="hub-nav" aria-label="Main">
-          <Link href={href("/")} className="hub-logo" data-testid="hub-home-link">
-            <LogoMark />
-            <span style={{ color: "#fff", fontWeight: 800 }}>
-              Revalor <span style={{ fontWeight: 500, color: "#f0a37a" }}>Hub</span>
+      <a href="#hub-main" className="h2-skip">
+        Skip to content
+      </a>
+      <SiteHeader home={home} links={links} signIn={hubSignInUrl()} join={join} />
+      <main id="hub-main" style={{ flex: 1 }}>
+        {children}
+      </main>
+      <footer className="h2-footer">
+        <div className="h2-footer-grid">
+          <div className="h2-footer-brand">
+            <span className="h2-logo-text">
+              Revalor <em>Hub</em>
             </span>
-          </Link>
-          <div className="hub-nav-right">
-            <div className="hub-navlinks">
-              <Link href={`${href("/")}#categories`}>Categories</Link>
-              <Link href={`${href("/")}#featured`}>Featured</Link>
-              <Link href={`${href("/search")}?veteran=1`}>Veteran-owned</Link>
-              <Link href={href("/search")}>Browse</Link>
-            </div>
-            <Link href={href("/get-listed")} className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 44, padding: "0 20px", fontSize: 15 }}>
-              Get listed
+            <p>
+              Helping local customers find local businesses. A{" "}
+              <a href="https://revalorllc.com">Revalor LLC</a> company.
+            </p>
+            <Link href={join} className="h2-btn h2-btn-primary" style={{ marginTop: 20 }}>
+              Get Listed FREE
             </Link>
           </div>
-        </nav>
-      </header>
-      <main style={{ flex: 1 }}>{children}</main>
-      <footer className="hub-footer">
-        <div className="hub-footer-grid">
-          <div className="hub-footer-brand">
-            <span style={{ fontFamily: "var(--hub-display)", fontWeight: 800, fontSize: 22, color: "#fff" }}>
-              Revalor <span style={{ fontWeight: 500, color: "#f0a37a" }}>Hub</span>
-            </span>
-            <p style={{ marginTop: 12, maxWidth: 340, fontSize: 15 }}>
-              A directory of local businesses. A{" "}
-              <a href="https://revalorllc.com" style={{ textDecoration: "underline" }}>
-                Revalor
-              </a>{" "}
-              company.
-            </p>
+          <div className="h2-footer-col">
+            <strong>Discover</strong>
+            <Link href={href("/search")}>Browse businesses</Link>
+            <Link href={`${home}#categories`}>Categories</Link>
+            <Link href={`${href("/search")}?veteran=1`}>Veteran-Owned</Link>
           </div>
-          <div className="hub-footer-col">
-            <strong>Explore</strong>
-            <Link href={`${href("/")}#categories`}>Categories</Link>
-            <Link href={`${href("/")}#featured`}>Featured</Link>
-            <Link href={`${href("/search")}?veteran=1`}>Veteran-owned</Link>
-          </div>
-          <div className="hub-footer-col">
-            <strong>For businesses</strong>
-            <Link href={href("/get-listed")}>Get your business listed</Link>
-            <Link href={`${href("/get-listed")}#plans`}>Pricing</Link>
+          <div className="h2-footer-col">
+            <strong>For business</strong>
+            <Link href={href("/for-business")}>For Business</Link>
+            <Link href={href("/pricing")}>Plans &amp; Pricing</Link>
             <Link href={href("/microsite-vs-website")}>Why a microsite</Link>
+            <a href={hubSignInUrl()}>Owner sign in</a>
           </div>
-          <div className="hub-footer-col">
-            <strong>Legal</strong>
+          <div className="h2-footer-col">
+            <strong>Revalor</strong>
+            <a href="https://revalorllc.com">About Revalor</a>
+            <a href="mailto:info@revalorllc.com">Contact &amp; help</a>
             <Link href={href("/terms")}>Terms of Service</Link>
             <Link href={href("/privacy")}>Privacy Policy</Link>
             <Link href={href("/prohibited-businesses")}>Prohibited businesses</Link>
           </div>
         </div>
-        <div className="hub-footer-base">
+        <div className="h2-footer-base">
           <span>© {new Date().getFullYear()} Revalor LLC</span>
+          <span>Listings are provided by the businesses themselves.</span>
         </div>
       </footer>
     </div>
