@@ -82,6 +82,7 @@ const words = (s: string) => (s ? s.split(/\s+/).length : 0);
 const MAX_HEADINGS = 300;
 const MAX_KNOWN_URLS = 1000;
 const MAX_NAME = 80;
+const MAX_LINKS_PER_PAGE = 2000;
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -137,7 +138,7 @@ export function internalLinks(html: string, base: string): string[] {
     u.hash = "";
     out.add(u.href);
   }
-  return [...out];
+  return [...out].slice(0, MAX_LINKS_PER_PAGE);
 }
 
 interface Schema {

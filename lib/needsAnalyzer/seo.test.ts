@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { crawlSite, parseRobots, robotsAllows, type Fetcher } from "./crawl";
 import { DEFAULT_CATALOG, DEFAULT_ECOSYSTEM, withNewModules } from "./defaults";
 import { computePlan } from "./rules";
-import { linkedUrls } from "./html";
+import { linkedUrls, parseHtml } from "./html";
 import { analyzeSeo, internalLinks, listedLocations, listedServices, withSeoModules, type CrawlInfo } from "./seo";
 import { analyzeSite, type PageInput } from "./siteDetect";
 import { fetchPage, type FetchedPage } from "./siteFetch";
@@ -234,6 +234,17 @@ describe("hostile pages", () => {
     await crawlSite(page(fill('<a href="/x">x</a>').slice(0, 200_000)), fetcher);
     expect(Date.now() - started).toBeLessThan(4000);
   }, 20_000);
+
+  it("caps the tags kept from one page", () => {
+    expect(parseHtml("<p>".repeat(200_000)).tags).toHaveLength(50_000);
+  });
+
+  it("reads a '<' inside an attribute, and script text after an unusual capital", () => {
+    const html = `<meta name="description" content="Tax help for İzmir families, plans <$50 a month and up.">
+      <p>İİİİ</p><script type="application/ld+json">{"@type":"Dentist"}</script>`;
+    const by = Object.fromEntries(analyzeSeo([page(html)], goodCrawl).findings.map((f) => [f.id, f.status]));
+    expect([by["tech-description"], by["tech-schema"]]).toEqual(["pass", "pass"]);
+  });
 
   it("stops at the deadline, redirects included", async () => {
     vi.stubGlobal("fetch", vi.fn());

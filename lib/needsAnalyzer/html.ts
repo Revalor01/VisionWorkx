@@ -22,13 +22,17 @@ export interface Parsed {
 
 const RAW = new Set(["script", "style", "noscript", "template", "svg"]);
 
+// Far more than a real page has; past it the rest is ignored, to bound memory.
+const MAX_TAGS = 50_000;
+
 // The closing ">" of the tag opening at `at`, or -(where to resume) when it isn't a
-// tag after all. Stops at the next "<", so no character is looked at twice.
+// tag after all. Stops at the next "<" that could open a tag, so no character is
+// looked at twice. Any other "<" (as in "under <$50") is ordinary text.
 function tagEnd(html: string, at: number): number {
   let quote = "";
   for (let i = at + 1; i < html.length; i++) {
     const c = html[i];
-    if (c === "<") return -i;
+    if (c === "<" && /[a-z!/]/i.test(html[i + 1] ?? "")) return -i;
     if (quote) {
       if (c === quote) quote = "";
     } else if (c === '"' || c === "'") {
@@ -40,9 +44,12 @@ function tagEnd(html: string, at: number): number {
 
 function read(html: string): Parsed {
   const out: Parsed = { html, tags: [], blocks: [], hidden: [] };
-  const lower = html.toLowerCase();
   let at = html.indexOf("<");
   while (at >= 0 && at < html.length) {
+    if (out.tags.length >= MAX_TAGS) {
+      out.hidden.push([at, html.length]);
+      break;
+    }
     if (html.startsWith("<!--", at)) {
       const close = html.indexOf("-->", at + 4);
       const end = close < 0 ? html.length : close + 3;
@@ -64,7 +71,10 @@ function read(html: string): Parsed {
     out.tags.push(tag);
     let next = tag.end;
     if (!tag.closing && RAW.has(tag.name) && !tag.raw.endsWith("/>")) {
-      const found = lower.indexOf(`</${tag.name}`, tag.end);
+      // A search from here, not a lowercased copy: lowercasing can change positions.
+      const closer = new RegExp(`</${tag.name}`, "gi");
+      closer.lastIndex = tag.end;
+      const found = closer.exec(html)?.index ?? -1;
       const stop = found < 0 ? html.length : found;
       out.blocks.push({ name: tag.name, open: tag, body: html.slice(tag.end, stop) });
       const after = found < 0 ? -1 : html.indexOf(">", found);
@@ -77,6 +87,9 @@ function read(html: string): Parsed {
 }
 
 const cache = new Map<string, Parsed>();
+
+/** Frees the parsed pages once a check is done. */
+export const clearHtmlCache = () => cache.clear();
 
 export function parseHtml(html: string): Parsed {
   let p = cache.get(html);
