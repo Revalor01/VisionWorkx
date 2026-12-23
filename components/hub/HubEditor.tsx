@@ -173,6 +173,9 @@ export default function HubEditor(props: {
               </>
             )}
           </p>
+          <p className="mt-1 text-sm">
+            <a href={`/workspace/${props.slug}/hub/help`} className="font-medium text-navy underline" data-testid="hub-help-link">How this page works: a field-by-field guide</a>
+          </p>
           <p className="mt-1 text-sm text-gray-500" data-testid="hub-state">
             {dirty ? "Unsaved changes" : hasDraft ? "Draft saved — not published yet" : "Showing what's live"}
           </p>

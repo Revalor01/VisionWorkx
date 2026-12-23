@@ -178,6 +178,16 @@ connects it on Vercel (`provisionSiteDomain`, team id defaults to the Revalor te
 placements are ended not removed. QA: `qa/products/visionworkx/hub-admin.qa.ts` (lifecycle test skips when
 `HUB_ADMIN_SECRET` isn't in the run's env).
 
+## Owner guide
+
+`app/workspace/[slug]/hub/help/page.tsx` is the owner's field-by-field guide. Keep it in step with:
+- `components/hub/HubEditor.tsx`: fields and buttons.
+- `lib/hub/editor.ts`: limits.
+- `lib/hub/review.ts`: submission requirements.
+- `lib/hub/tiers.ts`: what each plan unlocks.
+
+The QA step in `visionworkx/hub/upgrade-request` checks that it opens from the Hub tab.
+
 ## Paid upgrades of an existing listing
 
 `vw_hub_signups.kind` is `new` (Get listed: paying creates the workspace and listing) or `upgrade` (an existing listing: paying raises its tier).

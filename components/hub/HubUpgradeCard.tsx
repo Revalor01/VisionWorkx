@@ -54,7 +54,10 @@ export default function HubUpgradeCard({ slug, options, pending, pricingUrl }: P
     <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5" data-testid="hub-upgrade">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold text-navy-dark">Upgrade your listing</h2>
-        <a href={pricingUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-navy underline">Compare plans</a>
+        <span className="flex gap-3 text-sm font-semibold">
+          <a href={`/workspace/${slug}/hub/help#upgrades`} className="text-navy underline">How upgrading works</a>
+          <a href={pricingUrl} target="_blank" rel="noreferrer" className="text-navy underline">Compare plans</a>
+        </span>
       </div>
       <p className="mt-1 text-sm text-gray-600">Keep this listing and everything on it, and add a website, booking and more.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Plan">

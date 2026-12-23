@@ -4,6 +4,12 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Revalor Hub: owner guide.**
+  - **New page:** `/workspace/<slug>/hub/help`, a field-by-field guide to the Hub tab. It covers drafts and publishing (Save draft, Preview, Publish, Discard), going live and review, and every Profile, Hours, Photos, Sections and Look field with its limits.
+  - **Also covers:** Listing performance, upgrading step by step, and the plan card and cancelling.
+  - **Plan tags:** fields that need a higher plan are marked "Hub Page and up" or "Hub Pro" (green if your plan has it, amber "upgrade" if not).
+  - **Linked from:** the editor header and the Upgrade card.
+
 - **Revalor Hub: Get listed (paid plans) in the Hub 2.0 dark look.**
   - Plans, add-ons, checklist and the summary sidebar now use the navy/cyan design.
   - The order summary and agreement box stay dark-on-white for full-contrast disclosures.
