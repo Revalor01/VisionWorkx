@@ -76,7 +76,12 @@ qa({ id: "visionworkx/hub/admin-api-lifecycle", area: "Revalor Hub", title: "Adm
       expect(leads).toEqual({ leads: [], next_before: null });
       const a = await (await api.get(`/api/admin/hub/tenants/${slug}/analytics?months=3`)).json();
       expect(a.months).toHaveLength(3);
-      expect(a.tracking.page_events).toBe(false);
+      expect(a.tracking.page_events).toBe(true);
+      // Months before tracking began are blank, never a made-up 0; tracked months are real counts.
+      for (const m of a.months) {
+        if (m.month < a.tracking.since) expect(m.views).toBeNull();
+        else expect(typeof m.views).toBe("number");
+      }
     });
     await test.step("pause hides it", async () => {
       await api.patch(`/api/admin/hub/tenants/${slug}`, { data: { status: "paused" } });
