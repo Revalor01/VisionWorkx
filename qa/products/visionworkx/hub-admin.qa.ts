@@ -184,6 +184,14 @@ qa({ id: "visionworkx/hub/upgrade-request", area: "Revalor Hub", title: "Owner a
       await expect(page.getByTestId("hub-upgrade-pending")).toBeVisible();
     });
 
+    await test.step("the field-by-field guide opens from the Hub tab and marks what needs an upgrade", async () => {
+      await page.getByTestId("hub-help-link").click();
+      await expect(page.getByTestId("hub-guide")).toContainText("How your Hub listing works");
+      for (const id of ["buttons", "profile", "hours", "photos", "sections", "section-controls", "plans"]) await expect(page.getByTestId(`guide-${id}`)).toBeVisible();
+      await expect(page.getByTestId("guide-photos")).toContainText("Hub Page and up · upgrade");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+
     await test.step("it's recorded as an upgrade of THIS listing; the plan hasn't changed", async () => {
       const { data: rows } = await modulesAdmin().from("vw_hub_signups").select("kind, status, tier, workspace_id").eq("workspace_id", qaWorkspace.id);
       expect(rows).toEqual([{ kind: "upgrade", status: "enquiry", tier: "plus", workspace_id: qaWorkspace.id }]);
