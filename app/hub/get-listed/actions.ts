@@ -9,6 +9,8 @@ import { hubUrl } from "@/lib/hub/host";
 import { createSignup } from "@/lib/hub/signupServer";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
 import { checkAcceptance, confirmationEmail, orderFacts } from "@/lib/hub/terms";
+import { recordHubEvent } from "@/lib/hub/eventsServer";
+import { isQaEmail } from "@/lib/modules/testWorkspaces";
 
 // Get listed enquiry. A server action (not an /api route) so it works on the Hub host,
 // where every path is rewritten under /hub. The enquiry itself is emailed to the Revalor team
@@ -85,6 +87,8 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
   } catch {
     return { ok: false, error: "We couldn’t send that right now. Please try again, or email admin@revalorllc.com." };
   }
+  // A paid plan chosen: the upgrade journey has started (the free plan has its own signup at /join).
+  if (e.plan !== "listing" && !isQaEmail(e.email)) await recordHubEvent("hub_upgrade_started", { source: e.plan });
   // Receipt for the customer (best effort: the agreement is already recorded and the team has the enquiry).
   try {
     const plan = planById(e.plan)!;

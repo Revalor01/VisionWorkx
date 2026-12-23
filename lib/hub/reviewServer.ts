@@ -8,6 +8,7 @@ import { loadEditorState } from "./editorServer";
 import { membersByWorkspace, type TenantRow } from "./adminData";
 import { hubUrl } from "./host";
 import { sendHubMail, TEAM_EMAIL } from "./mail";
+import { recordHubEvent } from "./eventsServer";
 import { actionAllowed, canSubmit, ownerEmail, submissionGaps, type ReviewAction, type ReviewStatus } from "./review";
 
 const appOrigin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://vision-workx.vercel.app").replace(/\/$/, "");
@@ -47,6 +48,7 @@ export async function submitForReview(workspace: { id: string; slug: string }): 
   if (error) return { ok: false, error: "Couldn't submit. Please try again.", status: 500 };
   if (!moved) return { ok: false, error: "Your listing is already waiting for review.", status: 409 };
 
+  await recordHubEvent("hub_profile_submitted", { workspaceId: workspace.id, source: info.review_status === "needs_changes" ? "resubmit" : "first" });
   const { data: ws } = await db.from("vw_workspaces").select("is_test").eq("id", workspace.id).maybeSingle();
   if (!ws?.is_test) await sendHubMail({
     to: TEAM_EMAIL,

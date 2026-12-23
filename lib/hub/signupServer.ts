@@ -9,6 +9,7 @@ import { createTenant } from "./adminServer";
 import { planById, usd, type Billing, type PlanId } from "./getListed";
 import { hubUrl } from "./host";
 import { sendHubMail, TEAM_EMAIL } from "./mail";
+import { recordHubEvent } from "./eventsServer";
 import { cancelOutcome, cancellationEmail, checkoutConfigured, dollarsToCents, hubPriceId, setupPriceId, type CancelOutcome } from "./subscription";
 import { CURRENT_TERMS_VERSION } from "./legal";
 import { orderFacts, orderSummary } from "./terms";
@@ -166,6 +167,7 @@ export async function completeHubCheckout(session: Stripe.Checkout.Session): Pro
     }).eq("id", id);
     if (error) throw new Error(`hub signup ${id} not updated: ${error.message}`);
     s.status = "active";
+    await recordHubEvent("hub_upgrade_completed", { source: s.tier });
     const summary = orderSummary(plan, f);
     await sendHubMail({
       to: s.email,

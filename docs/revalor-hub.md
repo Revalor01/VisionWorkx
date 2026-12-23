@@ -121,6 +121,22 @@ Flow: **Get listed** saves the enquiry (`vw_hub_signups`, status `enquiry`) -> R
 - **After approval:** edits an owner publishes on a live listing show straight away; they aren't re-reviewed.
 - **Tests:** QA `visionworkx/hub/review-flow` (needs `HUB_ADMIN_SECRET`, like the other admin API tests).
 
+## Usage counts (Hub 2.0 part D)
+
+- **Privacy:** no cookies, no third-party script and nothing personal.
+  - Table `vw_hub_events` (migration `supabase-modules/migrations/20261223000019_vw_hub_events.sql`, RLS on, server only) stores the event, the time, the listing (for listing events) and a short source label.
+  - The visitor's address is used only, hashed, for a rate limit (120 per 10 minutes) and is never stored.
+  - Bots, link previews and the QA suite (header `x-revalor-qa`) are skipped. QA workspaces never count.
+- **Browser side:**
+  - `app/hub/_components/HubTracker.tsx` (in the Hub layout) reports profile views and Call / Directions / Website taps. Listing containers carry `data-hub-listing`, `data-hub-source` and `data-hub-website`.
+  - It also reports Get Listed clicks (any link to `/join`) and pricing views. `/join` reports `hub_signup_started` on first focus.
+  - Events go to `POST /e` on the Hub host (`/hub/e` on the app host) with `fetch(..., { keepalive: true })`. The endpoint accepts only the browser events listed in `lib/hub/events.ts`.
+- **Server side:** `recordHubEvent()` (`lib/hub/eventsServer.ts`) records signup completed, profile submitted, upgrade started (a paid enquiry) and upgrade completed (Stripe activation). It is best effort and never breaks the flow.
+- **Reading the counts:**
+  - Admin: `GET /api/admin/hub/tenants/<slug>/analytics` (views, calls, directions, website clicks per month) and `GET /api/admin/hub/funnel`.
+  - Owners: a live listing shows **Listing performance** (last 30 days) on its Hub tab.
+  - Months before `TRACKING_START_MONTH` show "—", never 0.
+
 ## Get listed page
 
 `app/hub/get-listed/` (page, `GetListedClient.tsx`, server action `actions.ts`). Plans, add-ons, checklist, totals and the

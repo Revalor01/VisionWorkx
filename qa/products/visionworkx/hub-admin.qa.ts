@@ -2,6 +2,11 @@ import { request } from "@playwright/test";
 import { expect, qa, test } from "../../lib/qa";
 import { memberApi, modulesAdmin, signIn, target } from "../../lib/modules";
 
+// The QA suite's own visits never count in Hub usage numbers (app/hub/e/route.ts skips this header).
+test.beforeEach(async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-revalor-qa": "1" });
+});
+
 // Revalor Hub admin API (HUB_ADMIN_API.md): bearer HUB_ADMIN_SECRET or the operator's
 // admin sign-in. The tenant created here is marked is_test at once and deleted after.
 
@@ -125,6 +130,14 @@ qa({ id: "visionworkx/hub/review-flow", area: "Revalor Hub", title: "Free listin
       expect((await res.json()).tenant.review_status).toBe("needs_changes");
       await page.reload();
       await expect(page.getByTestId("hub-review-card")).toContainText("Please add your hours.");
+    });
+
+    await test.step("usage numbers are real counts (0 for a new listing), never blanks for tracked months", async () => {
+      const a = await (await api.get(`/api/admin/hub/tenants/${slug}/analytics?months=1`)).json();
+      expect(a.tracking.page_events).toBe(true);
+      expect(a.months[0]).toMatchObject({ views: 0, calls: 0, directions: 0, website_clicks: 0 });
+      const f = await (await api.get("/api/admin/hub/funnel?days=7")).json();
+      expect(Object.keys(f.events)).toContain("hub_signup_completed");
     });
 
     await test.step("owner resubmits; Revalor approves and it goes live", async () => {

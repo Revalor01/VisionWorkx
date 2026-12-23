@@ -5,6 +5,7 @@ import { HUB_DESCRIPTION, HUB_JOIN_PATH, HUB_NAME, HUB_TAGLINE, hubSignInUrl } f
 import { hubOrigin } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
 import SiteHeader, { type NavLink } from "./_components/SiteHeader";
+import HubTracker from "./_components/HubTracker";
 import "./hub.css";
 import "./hub2.css";
 
@@ -34,6 +35,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
       <a href="#hub-main" className="h2-skip">
         Skip to content
       </a>
+      <HubTracker endpoint={href("/e")} />
       <SiteHeader home={home} links={links} signIn={hubSignInUrl()} join={join} />
       <main id="hub-main" style={{ flex: 1 }}>
         {children}

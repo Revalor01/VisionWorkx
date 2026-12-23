@@ -145,11 +145,32 @@ Decide a submitted free listing. Body: `{ "action": "approve" }` or `{ "action":
 ### `GET /tenants/<slug>/analytics`
 Per month, oldest first. Query: `months` 1–24 (default 6).
 ```json
-{ "slug": "joes-plumbing", "tracking": { "leads": true, "page_events": false },
-  "months": [ { "month": "2026-12", "leads": 4, "views": null, "calls": null, "website_clicks": null, "directions": null } ] }
+{ "slug": "joes-plumbing", "tracking": { "leads": true, "page_events": true, "since": "2026-12" },
+  "months": [ { "month": "2026-12", "leads": 4, "views": 31, "calls": 3, "website_clicks": 1, "directions": 2 } ] }
 ```
-Lead counts use at most 20,000 submissions per request. `views`, `calls`, `website_clicks` and `directions` are `null` until Phase 5 turns on tracking
-(`tracking.page_events` becomes `true`); show "—" for them until then.
+- `views` are profile page views. `calls`, `directions` and `website_clicks` are taps on those buttons, on the profile or on the listing's card in search, categories and the home page.
+- These are counts of views and taps, not unique people. Bots and the QA suite aren't counted, and nothing personal is stored.
+- Months before `tracking.since` are `null` (show "—"), never 0.
+- Lead counts use at most 20,000 submissions per request.
+
+## Funnel
+
+### `GET /funnel`
+How many times each Hub 2.0 funnel event happened. Query: `days` 1–365 (default 30).
+```json
+{ "days": 30, "since": "2026-11-23T…", "tracking_since": "2026-12",
+  "events": { "hub_cta_get_listed_click": 120, "hub_signup_started": 40, "hub_signup_completed": 12, "hub_profile_submitted": 8,
+              "hub_pricing_viewed": 90, "hub_upgrade_started": 3, "hub_upgrade_completed": 1 } }
+```
+- **Recorded in the browser:**
+  - `hub_cta_get_listed_click`: any link to `/join`.
+  - `hub_signup_started`: the first focus on the `/join` form.
+  - `hub_pricing_viewed`.
+- **Recorded on the server:**
+  - `hub_signup_completed`: free account and draft created.
+  - `hub_profile_submitted`: Submit for review.
+  - `hub_upgrade_started`: a paid-plan enquiry sent from Get listed.
+  - `hub_upgrade_completed`: the Stripe payment activated the plan.
 
 ## Placements (paid spots)
 
@@ -197,7 +218,6 @@ curl -s https://vision-workx.vercel.app/api/admin/hub/categories -H "Authorizati
 ```
 
 ## Not yet (later phases)
-- Page views / clicks in analytics — Phase 5.
 - Billing (Stripe tiers, failed payment → pause) and custom domains — Phase 6. Until then tier and status are set
   by hand through this API.
 - Microsite contact forms feeding leads — Phase 7 (leads today come from VisionWorkx modules).

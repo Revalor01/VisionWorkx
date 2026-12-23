@@ -6,6 +6,7 @@ const signups: unknown[] = [];
 let insertError: { message: string } | null = null;
 let configured = true;
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/hub/eventsServer", () => ({ recordHubEvent: async () => {} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9", "user-agent": "vitest" }) }));
 vi.mock("@/lib/modules/supabase", () => ({
   modulesConfigured: () => configured,

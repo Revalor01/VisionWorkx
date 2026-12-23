@@ -1,6 +1,11 @@
 import { expect, qa, test } from "../../lib/qa";
 import { createTestWorkspace, memberApi, modulesAdmin, signIn, target } from "../../lib/modules";
 
+// The QA suite's own visits never count in Hub usage numbers (app/hub/e/route.ts skips this header).
+test.beforeEach(async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-revalor-qa": "1" });
+});
+
 // Revalor Hub: the public directory of client businesses, served at /hub on the app
 // host (and at the root of hub.revalorllc.com). Profiles are created on the qaWorkspace
 // fixture (is_test, deleted after the test — the listing goes with it).
@@ -71,6 +76,23 @@ qa({ id: "visionworkx/hub/join-form", area: "Revalor Hub", title: "Free signup (
   await expect(form.getByRole("alert")).toContainText("agree to the Terms");
   await expect(form.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", /\/terms$/);
   await expect(page.getByTestId("join-done")).toHaveCount(0);
+});
+
+qa({ id: "visionworkx/hub/usage-beacons", area: "Revalor Hub", title: "Usage counts: pricing view, Get Listed click and a profile's Call tap send a beacon (QA visits aren't stored)", mobile: true }, async ({ page }) => {
+  const beacon = (event: string) =>
+    page.waitForRequest((r) => /\/hub\/e$|\/e$/.test(new URL(r.url()).pathname) && r.method() === "POST" && (r.postData() ?? "").includes(`"${event}"`), { timeout: 10_000 });
+  await Promise.all([beacon("hub_pricing_viewed"), page.goto("/hub/pricing")]);
+  const view = beacon("hub_profile_view");
+  await page.goto("/hub/b/harbor-line-plumbing");
+  const sent = await view;
+  expect(JSON.parse(sent.postData() ?? "{}")).toEqual({ event: "hub_profile_view", slug: "harbor-line-plumbing", source: "profile" });
+  // Nothing personal goes out: just the event, the listing and where on the page.
+  const res = await page.request.post("/hub/e", { data: { event: "hub_signup_completed" }, headers: { "x-revalor-qa": "1" } });
+  expect(res.status()).toBe(204);
+  await page.goto("/hub");
+  const click = beacon("hub_cta_get_listed_click");
+  await page.getByTestId("hub-hero-get-listed").click();
+  expect(JSON.parse((await click).postData() ?? "{}")).toMatchObject({ event: "hub_cta_get_listed_click" });
 });
 
 qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profile renders with call link and structured data" }, async ({ page, qaWorkspace }) => {

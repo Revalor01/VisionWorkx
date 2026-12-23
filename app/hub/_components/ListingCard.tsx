@@ -24,7 +24,13 @@ export default function ListingCard({
   const directions = can(listing, "click_actions") ? directionsHref(listing) : null;
   const band = bandColor(pageDesign(listing.template_key));
   return (
-    <article className="hub-card" data-testid="hub-listing-card">
+    <article
+      className="hub-card"
+      data-testid="hub-listing-card"
+      data-hub-listing={listing.slug}
+      data-hub-source="card"
+      data-hub-website={safeHttpUrl(listing.website_url) ?? ""}
+    >
       <div
         className="hub-card-band"
         style={{ backgroundColor: band, backgroundImage: hero ? `linear-gradient(rgba(11,31,75,.35), rgba(11,31,75,.35)), url("${hero}")` : undefined }}

@@ -4,6 +4,15 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **Revalor Hub 2.0, part D: usage counts.** Privacy-friendly event counts: no cookies, no third-party script, nothing personal stored, bots and QA visits skipped.
+  - **What's counted:**
+    - Profile views, plus Call / Directions / Website taps on profiles and listing cards.
+    - The brief's funnel: Get Listed clicks, signup started and completed, profile submitted, pricing viewed, upgrade started (a paid enquiry) and completed (Stripe activation).
+  - **Admin API:** tenant analytics now return real `views`, `calls`, `directions` and `website_clicks` (`tracking.page_events: true`). New `GET /api/admin/hub/funnel?days=` gives the funnel.
+  - **Owners:** live listings show a **Listing performance** card (last 30 days) on their Hub tab.
+  - **Migration `supabase-modules/migrations/20261223000019_vw_hub_events.sql`** (apply before merging).
+  - No env vars.
+
 - **Revalor Hub 2.0, part C: review before going live.**
   - **Owners** see a status card on their Hub tab: Finish your listing, Submitted for review, Changes needed (with Revalor's note), Live, or Turned off.
   - **Submit for review** first checks the published listing has a category, a description of at least 40 characters, a phone or email, and a town.

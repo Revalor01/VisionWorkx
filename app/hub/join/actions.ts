@@ -12,6 +12,7 @@ import { getCategories } from "@/lib/hub/data";
 import { joinSlugCandidates, parseJoin } from "@/lib/hub/join";
 import { sendHubMail, TEAM_EMAIL } from "@/lib/hub/mail";
 import { checkAcceptance } from "@/lib/hub/terms";
+import { recordHubEvent } from "@/lib/hub/eventsServer";
 
 // Free Revalor Hub signup. A server action (not an /api route) so it works on the Hub host, where
 // every path is rewritten under /hub. In order: proof of agreement, the login, the workspace with a
@@ -95,6 +96,8 @@ export async function joinHub(raw: unknown): Promise<JoinResult> {
     console.error("[hub/join] sign-in email", sent);
     return { ok: false, error: "Your listing is set up, but we couldn’t send your sign-in email. Use Sign In on this site to get a new link." };
   }
+
+  await recordHubEvent("hub_signup_completed", { workspaceId, source: "join" });
 
   // 5. Let the team know (best effort). Nothing is public until it's submitted and approved.
   if (!isQaEmail(j.email)) {
