@@ -18,6 +18,9 @@ import { canSubmit, reviewCard, submissionGaps } from "@/lib/hub/review";
 import { loadReviewInfo } from "@/lib/hub/reviewServer";
 import { listingTotals } from "@/lib/hub/eventsServer";
 import HubPerformance from "@/components/hub/HubPerformance";
+import HubUpgradeCard from "@/components/hub/HubUpgradeCard";
+import { PLANS } from "@/lib/hub/getListed";
+import { isStepUp, UPGRADE_PLANS } from "@/lib/hub/upgrade";
 
 export const metadata = { title: "Hub listing — VisionWorkx" };
 
@@ -41,6 +44,13 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
   const review = await loadReviewInfo(workspace.id);
   const card = review ? reviewCard(state.status, review.review_status, review.review_note) : null;
   const totals = state.status === "active" ? await listingTotals(workspace.id) : null;
+  // A paid plan in place (or ended) gets the plan panel; an upgrade still waiting for payment doesn't.
+  const pendingUpgrade = signup && signup.kind === "upgrade" && (signup.status === "enquiry" || signup.status === "approved") ? signup : null;
+  const planSignup = signup && !["enquiry", "approved", "declined"].includes(signup.status) ? signup : null;
+  const hasPaidPlan = planSignup?.status === "active" || planSignup?.status === "canceling";
+  const upgradeOptions = hasPaidPlan
+    ? []
+    : PLANS.filter((p) => UPGRADE_PLANS.includes(p.id) && isStepUp(state.tier, p.id)).map((p) => ({ id: p.id, name: p.name, blurb: p.blurb, monthly: p.monthly, yearly: p.yearly, setup: p.setup }));
   return (
     <>
       {mustAccept ? (
@@ -57,17 +67,25 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
           canSubmit={state.status !== "active" && canSubmit(review.review_status)}
           gaps={submissionGaps(state.live)}
           profileUrl={state.status === "active" ? hubUrl(`/b/${state.slug}`) : null}
-          pricingUrl={state.tier === "listing" && !signup ? hubUrl("/pricing") : null}
+          pricingUrl={null}
         />
       ) : null}
       {totals ? <HubPerformance totals={totals} hasWebsite={!!state.live.profile.website_url || hasSite} /> : null}
-      {signup ? (
+      {upgradeOptions.length || pendingUpgrade ? (
+        <HubUpgradeCard
+          slug={workspace.slug}
+          options={upgradeOptions}
+          pending={pendingUpgrade ? { plan: pendingUpgrade.tier, status: pendingUpgrade.status as "enquiry" | "approved" } : null}
+          pricingUrl={hubUrl("/pricing")}
+        />
+      ) : null}
+      {planSignup ? (
         <HubPlanPanel
           slug={workspace.slug}
-          tierLabel={planById(signup.tier)?.name ?? TIER_LABELS[state.tier]}
-          billing={signup.billing}
-          status={signup.status}
-          endsAt={signup.ends_at}
+          tierLabel={planById(planSignup.tier)?.name ?? TIER_LABELS[state.tier]}
+          billing={planSignup.billing}
+          status={planSignup.status}
+          endsAt={planSignup.ends_at}
           initial={cancel && { kind: cancel.kind, charge: cancel.kind === "minimum_term" ? cancel.charge : 0, message: cancel.message }}
         />
       ) : null}

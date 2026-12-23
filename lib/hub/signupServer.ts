@@ -34,6 +34,8 @@ export interface SignupRow {
   pay_token: string | null;
   approved_at: string | null;
   workspace_id: string | null;
+  /** new = a new customer (paying creates the listing); upgrade = raises an existing listing's tier. */
+  kind: "new" | "upgrade";
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   signup_at: string | null;
@@ -45,7 +47,7 @@ export interface SignupRow {
 }
 export interface ChargeLogEntry { at: string; type: "refund" | "refund_failed" | "minimum_term_charge"; amount_cents: number; stripe_id?: string; note?: string }
 
-export const SIGNUP_COLUMNS = "id, created_at, name, business, email, phone, tier, billing, addon, acceptance_id, status, pay_token, approved_at, workspace_id, stripe_customer_id, stripe_subscription_id, signup_at, build_started_at, minimum_term_ends, cancel_requested_at, ends_at, charge_log";
+export const SIGNUP_COLUMNS = "id, created_at, kind, name, business, email, phone, tier, billing, addon, acceptance_id, status, pay_token, approved_at, workspace_id, stripe_customer_id, stripe_subscription_id, signup_at, build_started_at, minimum_term_ends, cancel_requested_at, ends_at, charge_log";
 
 const db = () => modulesServiceClient();
 
@@ -167,7 +169,7 @@ export async function completeHubCheckout(session: Stripe.Checkout.Session): Pro
     }).eq("id", id);
     if (error) throw new Error(`hub signup ${id} not updated: ${error.message}`);
     s.status = "active";
-    await recordHubEvent("hub_upgrade_completed", { source: s.tier });
+    await recordHubEvent("hub_upgrade_completed", { workspaceId: s.kind === "upgrade" ? s.workspace_id ?? undefined : undefined, source: s.tier });
     const summary = orderSummary(plan, f);
     await sendHubMail({
       to: s.email,
@@ -177,12 +179,32 @@ export async function completeHubCheckout(session: Stripe.Checkout.Session): Pro
         ...summary.lines.map((l) => `${l.label}: ${l.value}`), "",
         ...(summary.renewal ? [summary.renewal, ""] : []), ...(summary.minimum ? [summary.minimum, ""] : []),
         `Terms you accepted (version ${CURRENT_TERMS_VERSION}): ${hubUrl(`/terms/${CURRENT_TERMS_VERSION}`)}`, "",
-        "Next: you’ll get a separate email to set up your login. We’ll start your build and be in touch.", "", "Revalor LLC",
+        s.kind === "upgrade"
+          ? "Your existing listing has been moved to this plan. Sign in to your VisionWorkx workspace to use the new features; we’ll be in touch about your build."
+          : "Next: you’ll get a separate email to set up your login. We’ll start your build and be in touch.",
+        "", "Revalor LLC",
       ].join("\n"),
     });
   }
 
   if (!s.workspace_id) await createWorkspaceFor(s);
+  else if (s.kind === "upgrade") await applyPaidTier(s);
+}
+
+/** An upgrade was paid: raise the existing listing to the plan's tier. */
+async function applyPaidTier(s: SignupRow): Promise<void> {
+  const { error } = await db().from("vw_hub_listings").update({ tier: HUB_TIER[s.tier] }).eq("workspace_id", s.workspace_id!);
+  if (error) {
+    console.error("[hub signup] couldn't apply the paid tier for", s.id, error.code);
+    await sendHubMail({ to: TEAM_EMAIL, subject: `Hub upgrade needs manual setup: ${s.business}`, text: `${s.business} (${s.email}) paid for ${s.tier}, but their listing's tier couldn't be raised automatically. Signup id: ${s.id}. Set the tier in the Hub admin.\n` });
+  }
+}
+
+/** A paid plan ended: an upgraded listing drops back to the free tier; a paid-only listing is hidden. */
+export async function endPlanOnListing(client: SupabaseClient, s: Pick<SignupRow, "kind" | "workspace_id">): Promise<void> {
+  if (!s.workspace_id) return;
+  if (s.kind === "upgrade") await client.from("vw_hub_listings").update({ tier: "listing" }).eq("workspace_id", s.workspace_id);
+  else await client.from("vw_hub_listings").update({ status: "paused" }).eq("workspace_id", s.workspace_id);
 }
 
 async function createWorkspaceFor(s: SignupRow): Promise<void> {
@@ -217,7 +239,7 @@ export async function syncHubSubscription(sub: Stripe.Subscription): Promise<voi
   if (sub.status === "canceled") {
     if (s.status === "refunded" || s.status === "ended") return;
     await db().from("vw_hub_signups").update({ status: "ended", ends_at: s.ends_at ?? new Date().toISOString() }).eq("id", id);
-    if (s.workspace_id) await db().from("vw_hub_listings").update({ status: "paused" }).eq("workspace_id", s.workspace_id); // unpublished when the plan ends
+    await endPlanOnListing(db(), s); // hidden, or back to the free tier for an upgrade
     return;
   }
   if (sub.cancel_at_period_end && s.status === "active") {
@@ -268,7 +290,7 @@ export async function cancelSignup(signupId: string, expectedCharge: number, now
     if (outcome.kind === "refund") {
       await st.subscriptions.cancel(s.stripe_subscription_id, { prorate: false, invoice_now: false });
       await client.from("vw_hub_signups").update({ status: "refunded", ends_at: now.toISOString() }).eq("id", s.id);
-      if (s.workspace_id) await client.from("vw_hub_listings").update({ status: "paused" }).eq("workspace_id", s.workspace_id);
+      await endPlanOnListing(client, s);
       let manual = false;
       try {
         const charges = await st.charges.list({ customer: s.stripe_customer_id, limit: 10 });
