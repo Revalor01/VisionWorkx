@@ -2,6 +2,7 @@
 // parts of each stored section, hours, "open now" and which design to show. Pure, so the
 // four designs stay thin and the rules are unit-tested.
 
+import { brandThemeFor } from "./brandTheme";
 import { HUB_NAME } from "./config";
 import { type PageDesign, type OpenState, openState, pageDesign, summarizeHours } from "./design";
 import { directionsHref, displayAddress, displayHost, mailtoHref, safeHttpUrl, telHref } from "./format";
@@ -16,6 +17,8 @@ type Of<T extends ParsedSection["type"]> = Extract<ParsedSection, { type: T }>;
 
 export interface ProfileModel {
   design: PageDesign;
+  /** CSS-variable colour overrides for `.hub-root`, from the paid listing's chosen preset; null on the free tier. */
+  brand: Record<string, string> | null;
   url: string;
   primary: HubCategory | undefined;
   crumbs: { name: string; url: string }[];
@@ -50,8 +53,12 @@ export function profileModel(listing: HubListingWithCategories, sections: Parsed
 
   const services = sections.find((s): s is Of<"services"> => s.type === "services");
   const gallery = sections.find((s): s is Of<"gallery"> => s.type === "gallery");
+  // Only paid tiers get a distinct design + their brand colour; the free Listing tier is
+  // locked to the standard Classic look so a downgrade can never leave a paid design live.
+  const styled = can(listing, "styling");
   return {
-    design: pageDesign(listing.template_key),
+    design: styled ? pageDesign(listing.template_key) : "classic",
+    brand: brandThemeFor(listing),
     url,
     primary,
     crumbs,

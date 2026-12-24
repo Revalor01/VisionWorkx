@@ -64,9 +64,9 @@ export default function Professional({ listing, m, href }: DesignProps) {
       )}
 
       {(m.services.length > 0 || listing.about) && (
-        <section className="hub-pad" style={{ padding: "72px max(5vw,16px)" }}>
+        <section className="hub-pad" style={{ padding: "52px max(5vw,16px)" }}>
           {listing.about && (
-            <div className="hub-pro-help" style={{ marginBottom: m.services.length ? 56 : 0 }}>
+            <div className="hub-pro-help" style={{ marginBottom: m.services.length ? 44 : 0 }}>
               <h2>About</h2>
               <p className="hub-prose" style={{ flex: "999 1 560px" }}>{listing.about}</p>
             </div>
@@ -113,7 +113,7 @@ export default function Professional({ listing, m, href }: DesignProps) {
         </div>
       </section>
 
-      <section className="hub-pad" style={{ background: "#f6f3ee", padding: "48px max(5vw,16px) 80px" }}>
+      <section className="hub-pad" style={{ background: "var(--sand)", padding: "44px max(5vw,16px) 56px" }}>
         <div className="hub-wrap-narrow" style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             <ExtraSections m={m} />

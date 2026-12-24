@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { HUB_TIME_ZONE } from "@/lib/hub/config";
 import { breadcrumbJsonLd, localBusinessJsonLd } from "@/lib/hub/jsonld";
 import { profileModel } from "@/lib/hub/profileModel";
@@ -32,6 +33,7 @@ export default function Profile({
     <article
       className="hub-root"
       data-design={m.design}
+      style={(m.brand ?? undefined) as CSSProperties | undefined}
       // Usage counts (HubTracker): a view of this profile and its Call / Directions / Website taps.
       {...(preview ? {} : { "data-hub-listing": listing.slug, "data-hub-profile": "", "data-hub-source": "profile", "data-hub-website": m.website ?? "" })}
     >
