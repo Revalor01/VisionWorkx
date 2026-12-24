@@ -43,6 +43,8 @@ export default function HubEditor(props: {
   categories: { slug: string; name: string }[];
   sectionTypes: HubSectionType[];
   canStyle: boolean;
+  /** The upgrade card is on this page, so the locked Look tab can point to it. */
+  canUpgrade: boolean;
   templates: TemplateOption[];
   liveUrls: { profile: string; site: string | null };
 }) {
@@ -155,7 +157,7 @@ export default function HubEditor(props: {
     ["hours", "Hours"],
     ["photos", "Photos"],
     ["sections", "Sections"],
-    ...(props.canStyle ? ([["look", "Look"]] as [Tab, string][]) : []),
+    ["look", "Look"],
   ];
 
   return (
@@ -228,7 +230,12 @@ export default function HubEditor(props: {
       {tab === "hours" && <HoursTab d={d} update={update} />}
       {tab === "photos" && <PhotosTab d={d} setProfile={setProfile} update={update} upload={uploadPhoto} busy={busy === "upload"} galleryAllowed={props.sectionTypes.includes("gallery")} />}
       {tab === "sections" && <SectionsTab d={d} update={update} allowed={props.sectionTypes} />}
-      {tab === "look" && props.canStyle && <LookTab d={d} update={update} templates={props.templates} />}
+      {tab === "look" &&
+        (props.canStyle ? (
+          <LookTab d={d} update={update} templates={props.templates} />
+        ) : (
+          <LockedLook slug={props.slug} canUpgrade={props.canUpgrade} templates={props.templates} />
+        ))}
     </div>
   );
 }
@@ -554,6 +561,39 @@ function SectionsTab({ d, update, allowed }: { d: HubDraft; update: Update; allo
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Free listings: see your own page in a paid look. Nothing here changes or saves anything. */
+function LockedLook({ slug, canUpgrade, templates }: { slug: string; canUpgrade: boolean; templates: TemplateOption[] }) {
+  return (
+    <div className="space-y-6" data-testid="hub-look-locked">
+      <div className={card}>
+        <h2 className="font-semibold text-navy-dark">Make your page look like your business</h2>
+        <p className="mt-1 text-sm text-gray-600">
+          Free listings use the Standard look. Paid plans let you pick a layout and your own colours. Choose any option below to see your page
+          wearing it. It&apos;s only a preview: your live page doesn&apos;t change.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
+          <a href={`/hub-preview/${slug}?view=profile`} target="_blank" rel="noopener noreferrer" className="text-navy underline">See your Standard page</a>
+          {canUpgrade && <a href="#hub-upgrade" className="text-navy underline" data-testid="hub-look-upgrade">Upgrade to use a paid look</a>}
+        </div>
+      </div>
+      {templates.map((t) => (
+        <div key={t.key} className={card}>
+          <p className="font-semibold text-navy-dark">{t.label}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {t.themes.map((th) => (
+              <a key={th.key} href={`/hub-preview/${slug}?view=profile&template=${t.key}&preset=${th.key}`} target="_blank" rel="noopener noreferrer" className="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50" data-testid={`hub-look-try-${t.key}-${th.key}`}>
+                <span className="h-5 w-5 rounded-full" style={{ background: th.brand }} />
+                <span className="h-5 w-5 rounded-full" style={{ background: th.accent }} />
+                Preview {th.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

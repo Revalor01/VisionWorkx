@@ -108,11 +108,32 @@ qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profi
 
 qa({ id: "visionworkx/hub/designs", area: "Revalor Hub", title: "Each stored template shows its page design" }, async ({ page, qaWorkspace }) => {
   // trades -> Bold, professional -> Professional, food_retail -> Showcase. Unknown keys fall back to Classic (covered by unit tests).
-  const slug = await addListing(qaWorkspace.id, "active", { template_key: "professional" });
+  const slug = await addListing(qaWorkspace.id, "active", { template_key: "professional", tier: "microsite" });
   await page.goto(`/hub/b/${slug}`);
   await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "professional");
   await expect(page.getByRole("heading", { level: 1, name: "QA Hub active" })).toBeVisible();
 });
+
+qa(
+  { id: "visionworkx/hub/free-look-preview", area: "Revalor Hub", title: "A free listing stays Standard, and its owner can preview a paid look" },
+  async ({ page, context, qaWorkspace }) => {
+    const slug = await addListing(qaWorkspace.id, "active", { template_key: "trades", tier: "listing" });
+    await page.goto(`/hub/b/${slug}`);
+    await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "classic");
+
+    await signIn(context, qaWorkspace.owner);
+    await page.goto(`${target()}/workspace/${qaWorkspace.slug}/hub`);
+    await page.getByTestId("hub-tab-look").click();
+    await expect(page.getByTestId("hub-look-locked")).toBeVisible();
+    const href = await page.getByTestId("hub-look-try-trades-industrial").getAttribute("href");
+    await page.goto(`${target()}${href}`);
+    await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "bold");
+    await expect(page.getByText("nothing is saved")).toBeVisible();
+
+    await page.goto(`/hub/b/${slug}`);
+    await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "classic");
+  },
+);
 
 qa({ id: "visionworkx/hub/town-search", area: "Revalor Hub", title: "Home search box takes a service and a town", mobile: true }, async ({ page }) => {
   await page.goto("/hub");

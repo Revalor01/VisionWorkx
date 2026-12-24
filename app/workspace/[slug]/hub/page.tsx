@@ -98,7 +98,8 @@ export default async function WorkspaceHubPage(props: { params: Promise<{ slug: 
       draftUpdatedAt={state.draftUpdatedAt}
       categories={state.categories}
       sectionTypes={SECTION_TYPES.filter((t) => sectionAllowed(state.tier, t))}
-      canStyle={state.tier !== "listing"}
+      canStyle={can(state.tier, "styling")}
+      canUpgrade={upgradeOptions.length > 0 && !pendingUpgrade}
       templates={Object.values(TEMPLATES).map((t) => ({
         key: t.key,
         label: t.label,

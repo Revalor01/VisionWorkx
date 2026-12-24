@@ -51,7 +51,7 @@ export default function HubUpgradeCard({ slug, options, pending, pricingUrl }: P
   }
 
   return (
-    <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5" data-testid="hub-upgrade">
+    <section id="hub-upgrade" className="mb-6 rounded-xl border border-gray-200 bg-white p-5" data-testid="hub-upgrade">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold text-navy-dark">Upgrade your listing</h2>
         <span className="flex gap-3 text-sm font-semibold">

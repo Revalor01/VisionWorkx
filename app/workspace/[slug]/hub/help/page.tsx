@@ -179,7 +179,7 @@ export default async function HubHelpPage(props: { params: Promise<{ slug: strin
           Pick a layout, then one of its colour themes (the two dots show its colours). Use <b>Preview</b> to see it with your content, then <b>Publish</b>.
           <Tag need="page" tier={tier} />
         </p>
-        {RANK[tier] < 1 ? <p className="mt-2 text-sm text-gray-500">The Look tab appears after you upgrade to Hub Page or higher.</p> : null}
+        {RANK[tier] < 1 ? <p className="mt-2 text-sm text-gray-500">On the free plan the Look tab only previews paid looks on your page. Choosing and publishing one needs Hub Page or higher.</p> : null}
       </Section>
       <Section id="performance" title="Listing performance" intro="Shows once your listing is live.">
         <p className="text-sm text-gray-700">
