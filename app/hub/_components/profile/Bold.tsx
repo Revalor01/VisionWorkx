@@ -29,18 +29,18 @@ export default function Bold({ listing, m, href }: DesignProps) {
           {listing.tagline && <p className="lead">{listing.tagline}</p>}
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: listing.tagline ? 0 : 32 }} data-testid="hub-actions">
             {m.tel && (
-              <a href={m.tel} className="hub-btn hub-btn-navy hub-btn-pill" style={{ minHeight: 58, fontSize: 18, padding: "0 30px", fontWeight: 700, gap: 10, color: "#fff" }}>
-                <PhoneIcon size={20} color="#fff" />
+              <a href={m.tel} className="hub-btn hub-btn-navy hub-btn-pill" style={{ minHeight: 52, fontSize: 16, padding: "0 26px", fontWeight: 700, gap: 10, color: "#fff" }}>
+                <PhoneIcon size={18} color="#fff" />
                 Call {listing.phone}
               </a>
             )}
             {m.directions && (
-              <a href={m.directions} target="_blank" rel="noopener noreferrer" className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 58, fontSize: 17, padding: "0 28px", fontWeight: 700, color: "#8a3a15" }}>
+              <a href={m.directions} target="_blank" rel="noopener noreferrer" className="hub-btn hub-btn-white hub-btn-pill" style={{ minHeight: 52, fontSize: 16, padding: "0 24px", fontWeight: 700, color: "var(--copper-dark)" }}>
                 Get directions
               </a>
             )}
             {m.website && (
-              <a href={m.website} target="_blank" rel="noopener noreferrer nofollow" className="hub-btn hub-btn-outline-light hub-btn-pill" style={{ minHeight: 58, padding: "0 26px", color: "#fff" }}>
+              <a href={m.website} target="_blank" rel="noopener noreferrer nofollow" className="hub-btn hub-btn-outline-light hub-btn-pill" style={{ minHeight: 52, padding: "0 24px", color: "#fff" }}>
                 Visit {m.websiteLabel}
               </a>
             )}
@@ -61,17 +61,17 @@ export default function Bold({ listing, m, href }: DesignProps) {
         </section>
       )}
 
-      <section className="hub-pad" style={{ padding: "80px max(5vw,16px)" }}>
+      <section className="hub-pad" style={{ padding: "56px max(5vw,16px)" }}>
         <div className="hub-wrap-narrow">
           {listing.about && (
-            <div style={{ marginBottom: 56, maxWidth: 760 }}>
-              <h2 className="hub-h2" style={{ fontSize: 34, marginBottom: 16 }}>About</h2>
+            <div style={{ marginBottom: 40, maxWidth: 760 }}>
+              <h2 className="hub-h2" style={{ marginBottom: 14 }}>About</h2>
               <p className="hub-prose">{listing.about}</p>
             </div>
           )}
           {m.services.length > 0 && (
             <>
-              <h2 className="hub-h2" style={{ marginBottom: 28 }}>{m.servicesTitle === "Services" ? "What we do" : m.servicesTitle}</h2>
+              <h2 className="hub-h2" style={{ marginBottom: 20 }}>{m.servicesTitle === "Services" ? "What we do" : m.servicesTitle}</h2>
               <ul className="hub-bold-services">
                 {m.services.map((s, i) => (
                   <li key={i}>
@@ -90,7 +90,7 @@ export default function Bold({ listing, m, href }: DesignProps) {
         </div>
       </section>
 
-      <section className="hub-pad" style={{ paddingBottom: 80 }}>
+      <section className="hub-pad" style={{ paddingBottom: 56 }}>
         <div className="hub-bold-cta">
           {photo && <div className="photo" role="img" aria-label={`${listing.business_name}`} style={{ backgroundImage: `url("${photo}")` }} />}
           <div className="panel" style={photo ? undefined : { gridColumn: "1 / -1" }}>
@@ -105,7 +105,7 @@ export default function Bold({ listing, m, href }: DesignProps) {
         </div>
       </section>
 
-      <section className="hub-pad" style={{ background: "#f6f3ee", padding: "56px max(5vw,16px) 80px" }}>
+      <section className="hub-pad" style={{ background: "var(--sand)", padding: "48px max(5vw,16px) 56px" }}>
         <div className="hub-wrap-narrow" style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             <ExtraSections m={restGallery} />
