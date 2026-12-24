@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { brandThemeFor, brandVars } from "./brandTheme";
-import type { ThemePreset } from "./templates";
+import { brandThemeFor, brandVars, contrast, mix } from "./brandTheme";
+import { TEMPLATES, type ThemePreset } from "./templates";
 
 const preset: ThemePreset = { key: "test", label: "Test", brand: "#13395E", accent: "#F97316", onAccent: "#111827", surface: "#F4F6F8" };
 
@@ -15,8 +15,21 @@ describe("brandVars", () => {
   it("derives the darker/lighter steps from brand and accent with color-mix", () => {
     const v = brandVars(preset);
     expect(v["--navy-deep"]).toBe("color-mix(in srgb, #13395E 74%, #000)");
-    expect(v["--copper-dark"]).toBe("color-mix(in srgb, #F97316 78%, #000)");
+    expect(v["--copper-dark"]).toBe(v["--accent-ink"]);
     expect(v["--peach"]).toContain("#F97316");
+  });
+});
+
+describe("readability of every preset", () => {
+  const presets = Object.values(TEMPLATES).flatMap((t) => t.themes.map((p) => [`${t.key}/${p.key}`, p] as const));
+  it.each(presets)("%s keeps text at 4.5:1 or better", (_name, p) => {
+    const v = brandVars(p);
+    const ink = v["--accent-ink"];
+    expect(contrast("#ffffff", ink)).toBeGreaterThanOrEqual(4.5); // hero text on the accent band
+    expect(contrast(ink, mix(p.accent, "#ffffff", 0.14))).toBeGreaterThanOrEqual(4.5); // accent text on its tint
+    expect(contrast(v["--on-copper"], p.accent)).toBeGreaterThanOrEqual(4.5); // button
+    expect(contrast(v["--on-copper"], v["--copper-hover"])).toBeGreaterThanOrEqual(4.5); // button hover
+    expect(contrast(mix(p.accent, "#ffffff", 0.48), p.brand)).toBeGreaterThanOrEqual(4.5); // pale accent on dark panels
   });
 });
 

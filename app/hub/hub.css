@@ -24,7 +24,7 @@
 }
 .hub-root *, .hub-root *::before, .hub-root *::after { box-sizing: border-box; min-width: 0; }
 .hub-root a { color: var(--navy); text-decoration: none; }
-.hub-root a:hover { color: var(--copper); }
+.hub-root a:hover { color: var(--accent-ink, var(--copper)); }
 .hub-root h1, .hub-root h2, .hub-root h3 { font-family: var(--hub-display); margin: 0; color: var(--navy); }
 .hub-root p { margin: 0; }
 .hub-root a:focus-visible, .hub-root button:focus-visible, .hub-root input:focus-visible, .hub-root select:focus-visible, .hub-root summary:focus-visible {
@@ -46,7 +46,7 @@
 .hub-btn-navy { background: var(--navy); color: #fff !important; }
 .hub-btn-navy:hover { background: #16306d; }
 .hub-btn-copper { background: var(--copper); color: var(--on-copper, #fff) !important; }
-.hub-btn-copper:hover { background: var(--copper-dark); }
+.hub-btn-copper:hover { background: var(--copper-hover, var(--copper-dark)); }
 .hub-btn-white { background: #fff; color: var(--navy) !important; }
 .hub-btn-outline { border-color: #d5dcec; color: var(--navy) !important; background: transparent; }
 .hub-btn-outline-light { border-color: rgba(255, 255, 255, 0.4); color: #fff !important; background: transparent; }
@@ -212,20 +212,22 @@
 .hub-aside-card h3 { font-size: 17px; margin-bottom: 12px; }
 
 /* Bold */
-.hub-bold-hero { background: var(--copper); color: #fff; padding: 0 max(2vw, 16px) 48px; position: relative; overflow: hidden; }
-.hub-bold-hero a { color: #ffe2cf; }
+.hub-bold-hero { background: var(--accent-ink, var(--copper)); color: #fff; padding: 0 max(2vw, 16px) 48px; position: relative; overflow: hidden; }
+.hub-bold-hero a { color: #fff; }
 .hub-bold-hero a:hover { color: #fff; }
 .hub-bold-bolt { position: absolute; right: -60px; top: 40px; width: 520px; opacity: 0.14; max-width: 80vw; }
 .hub-bold-nav { max-width: 2000px; margin: 0 auto; height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: relative; }
 .hub-bold-nav .brand { font-family: var(--hub-display); font-weight: 800; font-size: 20px; color: #fff; }
-.hub-bold-nav .brand span { font-weight: 500; color: #ffe2cf; }
+.hub-bold-nav .brand span { font-weight: 500; color: #fff; }
 .hub-bold-hero h1 { color: #fff; font-weight: 900; font-size: clamp(30px, 4.4vw, 52px); line-height: 1.03; letter-spacing: -0.03em; max-width: 820px; overflow-wrap: anywhere; }
-.hub-bold-hero .lead { margin: 16px 0 28px; font-size: 17px; color: #ffe9dc; max-width: 560px; }
+.hub-bold-hero .lead { margin: 16px 0 28px; font-size: 17px; color: #fff; max-width: 560px; }
 .hub-bold-facts { max-width: 2000px; margin: -36px auto 0; position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--navy); color: #fff; border-radius: 20px; overflow: hidden; }
 .hub-bold-facts > div { padding: 18px 22px; border-right: 1px solid #1c3a78; }
 .hub-bold-facts .k { display: block; font-size: 14px; color: #a9b5d1; }
 .hub-bold-facts strong { font-family: var(--hub-display); font-size: 18px; overflow-wrap: anywhere; }
 .hub-bold-facts a { color: #fff; }
+/* Links on the dark panels hover to the pale accent; the dark ink would vanish there. */
+.hub-root .hub-bold-facts a:hover, .hub-root .hub-callbox a.link:hover { color: var(--peach); }
 .hub-bold-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
 .hub-bold-service { padding: 22px; border-radius: 20px; background: var(--peach-tint); height: 100%; }
 .hub-bold-service .i { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--copper); margin-bottom: 14px; }
@@ -246,7 +248,7 @@
 .hub-show-body { max-width: calc(var(--h2-max, 2560px) - 2 * max(2vw, 16px)); margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: start; padding: 28px 0 56px; }
 .hub-show-main { flex: 999 1 560px; }
 .hub-show-main h1 { font-weight: 800; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.05; letter-spacing: -0.025em; }
-.hub-show-kicker { color: var(--copper); font-weight: 600; margin-bottom: 8px; }
+.hub-show-kicker { color: var(--accent-ink, var(--copper)); font-weight: 600; margin-bottom: 8px; }
 .hub-show-tagline { margin-top: 14px; font-size: 17px; color: var(--muted-2); max-width: 620px; }
 .hub-show-tags { display: flex; gap: 10px; flex-wrap: wrap; margin: 20px 0 28px; }
 .hub-show-main h2.s { font-weight: 800; font-size: 23px; margin: 0 0 16px; }
