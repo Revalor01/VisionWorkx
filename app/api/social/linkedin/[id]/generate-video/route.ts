@@ -58,6 +58,7 @@ export async function POST(_req: NextRequest, props: { params: Promise<{ id: str
         brandVoiceNotes: brand.voice_notes,
         hook: post.hook,
         caption: post.caption,
+        product: post.product,
       });
 
       const bytes = await appendBrandOutro(Buffer.from(video.bytes), brand.name);

@@ -102,3 +102,31 @@ export function applyProductRule(post: { link_url: string | null; hook: string |
   if (!mentions(caption.slice(0, VISIBLE_CHARS), product)) caption = `${name} — try it free.\n\n${caption}`;
   return { ok: true, product, name, link, caption, hook };
 }
+
+/**
+ * A Facebook text or photo post: the hook opens it (Facebook has no separate title, so
+ * without this the first line was silently dropped), with the product still named in what
+ * people see first. A caption that already contains the hook isn't given it twice. Pure.
+ */
+export function withOpeningLine(caption: string, hook: string | null, product: string): string {
+  const line = hook?.trim();
+  if (!line || caption.includes(line)) return caption;
+  const prefix = `${POST_PRODUCTS[product].name} — try it free.\n\n`;
+  const text = `${line}\n\n${caption.startsWith(prefix) ? caption.slice(prefix.length) : caption}`;
+  return mentions(text.slice(0, VISIBLE_CHARS), product) ? text : `${prefix}${text}`;
+}
+
+/**
+ * Puts the post's tracked link in the text once: in place of the products-site link the
+ * text already has, or at the end when it has none. Any further products-site links
+ * become the tracked link too, so no post sends people to two different pages. Pure.
+ */
+export function placeLink(text: string, link: string): string {
+  let found = false;
+  const out = text.replace(/(?:https?:\/\/)?products\.revalorllc\.com[^\s)]*/g, (raw) => {
+    found = true;
+    const tail = raw.match(/[.,;:!?]+$/)?.[0] ?? "";
+    return `${link}${tail}`;
+  });
+  return found ? out : `${text}\n\n${link}`;
+}

@@ -1,6 +1,7 @@
 import { experimental_generateVideo as generateVideo } from "ai";
 import { brandMediaPolicy } from "@/lib/social/brandMediaPolicy";
 import { productSummaryForBrand } from "@/lib/social/productKnowledge";
+import type { SocialVideoProduct } from "@/lib/database.types";
 
 // Content videos use Kling v3.0 (same model as Media Studio below), routed
 // through Vercel AI Gateway — the newer model is a clear quality step up over
@@ -30,6 +31,16 @@ export interface GeneratedContentVideo {
 export const PRONUNCIATION =
   `If the brand name is spoken aloud, pronounce "Revalor" as "re-VAL-or" (like the word "valor" with "re" in front), never "REV-a-lor".`;
 
+// Kling refuses a prompt over 2,500 characters ("prompt: size must be between 0 and 2500").
+export const MAX_VIDEO_PROMPT_CHARS = 2500;
+
+/** Cuts at a word boundary, adding "…"; "" when there's no useful room. Pure. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  if (max < 40) return "";
+  return `${text.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
 // The creative prompt for a content video, chosen by the brand's media policy
 // and grounded in the real Revalor product line (products.revalorllc.com, via
 // productSummaryForBrand). Video models largely ignore negative instructions
@@ -41,13 +52,25 @@ export function buildContentVideoPrompt(params: {
   brandVoiceNotes: string | null;
   hook: string | null;
   caption: string;
+  // The product the post is about, when known: only that one is described.
+  product?: SocialVideoProduct | null;
 }): string {
-  const subject = params.hook || params.caption.slice(0, 200);
-  const tone = params.brandVoiceNotes ? `Brand tone: ${params.brandVoiceNotes}. ` : "";
+  // The brand's voice notes are the only part with no set length, so they give way to fit the limit.
+  const bare = contentVideoPrompt(params, "");
+  const notes = params.brandVoiceNotes?.trim();
+  if (!notes) return bare;
+  const label = "Brand tone: ";
+  const room = MAX_VIDEO_PROMPT_CHARS - bare.length - label.length - 2; // ". "
+  const tone = clip(notes, room);
+  return tone ? contentVideoPrompt(params, `${label}${tone}. `) : bare;
+}
+
+function contentVideoPrompt(params: { brandName: string; hook: string | null; caption: string; product?: SocialVideoProduct | null }, tone: string): string {
+  const subject = clip(params.hook || params.caption.slice(0, 200), 300);
   const brand = params.brandName;
   const { videoStyle } = brandMediaPolicy(brand);
 
-  const products = productSummaryForBrand(brand);
+  const products = productSummaryForBrand(brand, params.product ?? null);
   const grounding = products
     ? `The Revalor product(s) this represents (source: products.revalorllc.com) — ${products}. Depict only the actual app/experience accurately; show no other company or product, and invent nothing. `
     : "";
@@ -70,6 +93,7 @@ export async function generateContentVideo(params: {
   brandVoiceNotes: string | null;
   hook: string | null;
   caption: string;
+  product?: SocialVideoProduct | null;
 }): Promise<GeneratedContentVideo> {
   const prompt = buildContentVideoPrompt(params);
 
@@ -93,13 +117,19 @@ export async function generateContentVideo(params: {
 // generateContentVideo's prompt above, prepended to the user's own text
 // instead of a caption-derived subject — Media Studio callers write the
 // video's content directly.
+const studioPrompt = (text: string) =>
+  `A short, cinematic social media video promoting a software app (not a physical product) - people watching need to come away understanding this is software (a mobile/web app or digital tool), not something they'd buy off a shelf. Never depict physical goods, packaging, pills, powders, bottles, or any supplement/nutrition/fitness product. ${text} ${PRONUNCIATION} Do not render any text, words, or letters in the video.`;
+
+/** The longest prompt the operator can write: the limit less the guardrails added around it. */
+export const MAX_STUDIO_PROMPT_CHARS = MAX_VIDEO_PROMPT_CHARS - studioPrompt("").length;
+
 export async function generateStudioVideo(params: {
   prompt: string;
   durationSeconds: number;
 }): Promise<GeneratedContentVideo> {
   const duration = Math.min(STUDIO_MAX_DURATION, Math.max(STUDIO_MIN_DURATION, Math.round(params.durationSeconds)));
 
-  const prompt = `A short, cinematic social media video promoting a software app (not a physical product) - people watching need to come away understanding this is software (a mobile/web app or digital tool), not something they'd buy off a shelf. Never depict physical goods, packaging, pills, powders, bottles, or any supplement/nutrition/fitness product. ${params.prompt} ${PRONUNCIATION} Do not render any text, words, or letters in the video.`;
+  const prompt = studioPrompt(params.prompt);
 
   const result = await generateVideo({
     model: STUDIO_VIDEO_MODEL,

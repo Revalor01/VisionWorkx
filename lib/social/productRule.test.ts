@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyProductRule, productOfUrl, resolvePostProduct } from "@/lib/social/productRule";
+import { applyProductRule, placeLink, productOfUrl, resolvePostProduct, withOpeningLine } from "@/lib/social/productRule";
 
 const post = (o: Partial<{ link_url: string | null; hook: string | null; caption: string; video: boolean }> = {}) => ({ link_url: null, hook: null, caption: "", video: false, ...o });
 
@@ -46,5 +46,39 @@ describe("applyProductRule", () => {
   });
   it("blocks a post that promotes no product", () => {
     expect(applyProductRule(post({ caption: "Ever notice AI getting worse the longer a chat goes on?" }), "Revalor LLC").ok).toBe(false);
+  });
+});
+
+describe("withOpeningLine", () => {
+  const hook = "The hardest part of leading isn't the decision itself.";
+  it("opens a Facebook post with its hook", () => {
+    expect(withOpeningLine("Proactive gives you daily prompts.", hook, "proactive")).toBe(`${hook}\n\nProactive gives you daily prompts.`);
+  });
+  it("keeps the product in what people see first (the 2026-12-24 post that lost its opening line)", () => {
+    const body = "That's what this does, one honest prompt a day, whether you run a congregation or a small team. Proactive is free.";
+    const rule = applyProductRule(post({ link_url: "https://products.revalorllc.com/business#proactive", hook, caption: body }), "Revalor LLC");
+    if (!rule.ok) throw new Error(rule.reason);
+    expect(withOpeningLine(rule.caption, rule.hook, rule.product)).toBe(`Proactive — try it free.\n\n${hook}\n\n${body}`);
+  });
+  it("drops the added product line when the hook already names the product", () => {
+    expect(withOpeningLine("Proactive — try it free.\n\nBody.", "Proactive helps you decide.", "proactive")).toBe("Proactive helps you decide.\n\nBody.");
+  });
+  it("never repeats a hook the caption already has, and copes with no hook", () => {
+    expect(withOpeningLine(`${hook}\n\nProactive.`, hook, "proactive")).toBe(`${hook}\n\nProactive.`);
+    expect(withOpeningLine("Proactive.", null, "proactive")).toBe("Proactive.");
+    expect(withOpeningLine("Proactive.", "  ", "proactive")).toBe("Proactive.");
+  });
+});
+
+describe("placeLink", () => {
+  const go = "https://go.revalorllc.com/go/abc";
+  it("adds the link at the end when the text has none", () => {
+    expect(placeLink("Hello.\n\n#tag", go)).toBe(`Hello.\n\n#tag\n\n${go}`);
+  });
+  it("swaps a products-site link for the tracked one instead of adding a second", () => {
+    expect(placeLink("Start: https://products.revalorllc.com/wellness#elevate.\n\n#tag", go)).toBe(`Start: ${go}.\n\n#tag`);
+  });
+  it("leaves links to other sites alone", () => {
+    expect(placeLink("See https://directory.revalorllc.com/join", go)).toBe(`See https://directory.revalorllc.com/join\n\n${go}`);
   });
 });

@@ -49,10 +49,10 @@ export const PRODUCT_KNOWLEDGE: Record<SocialVideoProduct, ProductKnowledge | nu
     name: "Revalor Hub",
     tagline: "Get found online without the cost of a website.",
     whatItDoes:
-      "A directory of small and veteran-owned businesses. A listing puts a business in front of local customers; an optional one-page microsite (your-name.sites.revalorllc.com) adds a real web presence, and VisionWorkx modules for booking or lead capture can be added any time. The Hub has not launched yet, so never say it is live or open now.",
+      "A directory of small and veteran-owned businesses. A listing puts a business in front of local customers; an optional one-page microsite (your-name.sites.revalorllc.com) adds a real web presence, and VisionWorkx modules for booking or lead capture can be added any time. The Hub is live and open for sign-ups, and serves Delaware. It is new, so never claim how many businesses or customers use it.",
     features: [
-      "Listing in the small and veteran-owned business directory",
-      "Optional one-page microsite, from $29/mo (Page $29, Plus $89, Pro $159 a month; yearly is 20% off; $199 one-time setup)",
+      "Free listing in the small and veteran-owned business directory, with call and directions buttons",
+      "Optional one-page microsite, from $29/mo (Page $29 with no setup fee; Plus $89 and Pro $159 with a $199 one-time setup, waived on yearly billing; yearly is about 20% off; monthly plans have a 3-month minimum)",
       "Add VisionWorkx modules (booking, lead capture, follow-up) whenever ready",
       "Built for businesses that cannot justify a full website",
     ],
@@ -164,8 +164,9 @@ export function productFactsForBrand(brandName: string, exclude: string[] = []):
 // grounding generated *media* prompts in the real Revalor product line
 // (products.revalorllc.com) without the full feature list. null when the brand
 // has no product mapping.
-export function productSummaryForBrand(brandName: string): string | null {
-  const lines = (BRAND_PRODUCTS[brandName] ?? [])
+// Pass `only` when the post is about one product, so the prompt describes just that one.
+export function productSummaryForBrand(brandName: string, only: SocialVideoProduct | null = null): string | null {
+  const lines = (only && PRODUCT_KNOWLEDGE[only] ? [only] : (BRAND_PRODUCTS[brandName] ?? []))
     .map((p) => PRODUCT_KNOWLEDGE[p])
     .filter((k): k is ProductKnowledge => k !== null)
     .map((k) => `${k.name}: ${k.whatItDoes.split(". ")[0]}`);
