@@ -102,3 +102,49 @@ export function applyProductRule(post: { link_url: string | null; hook: string |
   if (!mentions(caption.slice(0, VISIBLE_CHARS), product)) caption = `${name} — try it free.\n\n${caption}`;
   return { ok: true, product, name, link, caption, hook };
 }
+
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * A Facebook text or photo post: the hook opens it (Facebook has no separate title, so
+ * without this the first line was silently dropped), with the product still named in what
+ * people see first. A caption that already contains the hook isn't given it twice. Pure.
+ */
+export function withOpeningLine(caption: string, hook: string | null, product: string): string {
+  const line = hook?.trim();
+  if (!line || plain(caption).includes(plain(line))) return caption;
+  const prefix = `${POST_PRODUCTS[product].name} — try it free.\n\n`;
+  const text = `${line}\n\n${caption.startsWith(prefix) ? caption.slice(prefix.length) : caption}`;
+  return mentions(text.slice(0, VISIBLE_CHARS), product) ? text : `${prefix}${text}`;
+}
+
+// A products-site link, whole. Only its home and section pages (with or without a #product) are
+// product pages; the others (the AI quiz, blogs, a waitlist) are linked on purpose and left alone.
+// Keep in step with revalor-admin lib/renaissance/postProduct.ts.
+const SITE_LINK = /(?<![\w@./=-])(?:https?:\/\/)?products\.revalorllc\.com[\w\-./?=&#%~+:,]*/gi;
+const PRODUCT_PATHS = new Set(["", "/business", "/wellness", "/kids", "/consulting"]);
+
+/** Swaps each product-page link in the text; punctuation after a link stays put. */
+function replaceProductPageLinks(text: string, swap: (url: string) => string): string {
+  return text.replace(SITE_LINK, (raw) => {
+    const link = raw.replace(/[.,:?]+$/, "");
+    const url = /^https?:/i.test(link) ? link : `https://${link}`;
+    if (!URL.canParse(url)) return raw;
+    const { hostname, pathname } = new URL(url);
+    if (hostname !== "products.revalorllc.com" || !PRODUCT_PATHS.has(pathname.replace(/\/+$/, ""))) return raw;
+    return `${swap(url)}${raw.slice(link.length)}`;
+  });
+}
+
+/**
+ * Puts the post's tracked link in the text: in place of the product-page link the text
+ * already has, or at the end when it has none, so a post never points to two products. Pure.
+ */
+export function placeLink(text: string, link: string): string {
+  let found = false;
+  const out = replaceProductPageLinks(text, () => {
+    found = true;
+    return link;
+  });
+  return found ? out : `${text}\n\n${link}`;
+}

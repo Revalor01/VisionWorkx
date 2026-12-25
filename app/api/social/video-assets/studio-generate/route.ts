@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { createServerClient, createServiceClient } from "@/lib/supabase";
 import { isAdmin } from "@/lib/social/authGuard";
-import { generateStudioVideo } from "@/lib/social/videoGenerator";
+import { MAX_STUDIO_PROMPT_CHARS, generateStudioVideo } from "@/lib/social/videoGenerator";
 import { appendBrandOutro } from "@/lib/social/videoOutro";
 import type { SocialVideoProduct } from "@/lib/database.types";
 import { PRODUCT_KNOWLEDGE } from "@/lib/social/productKnowledge";
@@ -56,6 +56,10 @@ export async function POST(req: NextRequest) {
 
   if (!brandId) return NextResponse.json({ error: "brandId is required" }, { status: 400 });
   if (!prompt) return NextResponse.json({ error: "prompt is required" }, { status: 400 });
+  // Say so now rather than minutes later as a failed video. (A series is rewritten into two shorter prompts.)
+  if (!series && prompt.length > MAX_STUDIO_PROMPT_CHARS) {
+    return NextResponse.json({ error: `That prompt is ${prompt.length.toLocaleString("en-US")} characters. The video generator allows up to ${MAX_STUDIO_PROMPT_CHARS.toLocaleString("en-US")}, so shorten it and try again.` }, { status: 400 });
+  }
   if (
     typeof durationSeconds !== "number" ||
     !Number.isFinite(durationSeconds) ||

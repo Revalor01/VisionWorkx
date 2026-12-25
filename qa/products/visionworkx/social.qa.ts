@@ -117,3 +117,15 @@ qa({ id: "visionworkx/social/draft-cleanup-requires-admin", area: "Social", titl
   const res = await request.post("/api/social/drafts/cleanup", { data: { ids: ["00000000-0000-4000-8000-000000000000"] } });
   expect(res.status()).toBe(401);
 });
+
+qa({ id: "visionworkx/social/linkedin-video-requires-admin", area: "Social", title: "Generating a LinkedIn post's video needs the admin" }, async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  expect((await request.post(`/api/social/linkedin/${id}/generate-video`)).status()).toBe(401);
+});
+
+qa({ id: "visionworkx/social/studio-long-prompt-requires-admin", area: "Social", title: "An over-long Studio prompt is still refused without the admin" }, async ({ request }) => {
+  const res = await request.post("/api/social/video-assets/studio-generate", {
+    data: { brandId: "00000000-0000-4000-8000-000000000000", product: "revalor_hub", prompt: "qa ".repeat(1200), durationSeconds: 5 },
+  });
+  expect(res.status()).toBe(401);
+});

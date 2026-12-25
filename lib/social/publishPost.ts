@@ -8,7 +8,7 @@ import { raiseAutonomyFlag } from "@/lib/social/autonomyFlags";
 import { isKidsBrand, kidsMediaProblem } from "@/lib/social/brandMediaPolicy";
 import { checkChildSafety } from "@/lib/social/childSafety";
 import { captionLinkLine } from "@/lib/social/freeOffers";
-import { applyProductRule } from "@/lib/social/productRule";
+import { applyProductRule, placeLink, withOpeningLine } from "@/lib/social/productRule";
 import { scheduleRevalorEcho } from "@/lib/social/revalorEcho";
 
 // Shared by the /10min cron (app/api/cron/social-publish) and the manual
@@ -80,9 +80,11 @@ export async function publishPost(
       await service.from("social_content").update({ link_url: rule.link, caption: rule.caption, hook: rule.hook }).eq("id", post.id);
     }
 
+    // A Facebook text or photo post has no title, so its hook opens the text (a video's hook is its title).
+    const caption = post.platform === "facebook" && !post.video_asset_id ? withOpeningLine(rule.caption, rule.hook, rule.product) : rule.caption;
     let captionWithTags = post.hashtags.length > 0
-      ? `${rule.caption}\n\n${post.hashtags.map((h) => `#${h}`).join(" ")}`
-      : rule.caption;
+      ? `${caption}\n\n${post.hashtags.map((h) => `#${h}`).join(" ")}`
+      : caption;
 
     // Every post links back to Revalor. Captions that can't hold a clickable link (Instagram,
     // TikTok) get the product page as plain text; Facebook/YouTube get the tracked link below.
@@ -125,7 +127,7 @@ export async function publishPost(
         const [first, ...rest] = captionWithTags.split("\n\n");
         captionWithTags = [first, `Try ${rule.name} free: ${link}`, ...rest].join("\n\n");
       } else {
-        captionWithTags = `${captionWithTags}\n\n${link}`;
+        captionWithTags = placeLink(captionWithTags, link);
       }
     }
 
