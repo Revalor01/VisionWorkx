@@ -118,10 +118,23 @@ export function withOpeningLine(caption: string, hook: string | null, product: s
   return mentions(text.slice(0, VISIBLE_CHARS), product) ? text : `${prefix}${text}`;
 }
 
-// The products site's home and section pages, with or without a #product. Its other pages
-// (the AI quiz, blogs, a waitlist) are linked on purpose and never match. Keep in step with
-// revalor-admin lib/renaissance/postProduct.ts.
-const PRODUCT_PAGE_LINK = /(?:https?:\/\/)?products\.revalorllc\.com(?:\/(?:business|wellness|kids|consulting))?\/?(?:\?[\w\-.=&%~+]*[\w\-=&%~+])?(?:#[\w-]+)?(?![\w/?#-])/gi;
+// A products-site link, whole. Only its home and section pages (with or without a #product) are
+// product pages; the others (the AI quiz, blogs, a waitlist) are linked on purpose and left alone.
+// Keep in step with revalor-admin lib/renaissance/postProduct.ts.
+const SITE_LINK = /(?<![\w@./=-])(?:https?:\/\/)?products\.revalorllc\.com[\w\-./?=&#%~+:,]*/gi;
+const PRODUCT_PATHS = new Set(["", "/business", "/wellness", "/kids", "/consulting"]);
+
+/** Swaps each product-page link in the text; punctuation after a link stays put. */
+function replaceProductPageLinks(text: string, swap: (url: string) => string): string {
+  return text.replace(SITE_LINK, (raw) => {
+    const link = raw.replace(/[.,:?]+$/, "");
+    const url = /^https?:/i.test(link) ? link : `https://${link}`;
+    if (!URL.canParse(url)) return raw;
+    const { hostname, pathname } = new URL(url);
+    if (hostname !== "products.revalorllc.com" || !PRODUCT_PATHS.has(pathname.replace(/\/+$/, ""))) return raw;
+    return `${swap(url)}${raw.slice(link.length)}`;
+  });
+}
 
 /**
  * Puts the post's tracked link in the text: in place of the product-page link the text
@@ -129,7 +142,7 @@ const PRODUCT_PAGE_LINK = /(?:https?:\/\/)?products\.revalorllc\.com(?:\/(?:busi
  */
 export function placeLink(text: string, link: string): string {
   let found = false;
-  const out = text.replace(PRODUCT_PAGE_LINK, () => {
+  const out = replaceProductPageLinks(text, () => {
     found = true;
     return link;
   });

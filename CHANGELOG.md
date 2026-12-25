@@ -4,7 +4,7 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
-- **Social: Facebook posts keep their opening line, and carry one link.**
+- **Social: Facebook text and photo posts keep their opening line and don't get a second link.**
   - **Opening line:** a Facebook text or photo post's hook was never sent, so posts started mid-thought. It now opens the post, with the product still named in what people see first.
   - **One link:** a product-page link already in the text becomes the tracked link, instead of a second one being added at the end. Links to the AI quiz and the site's other pages are left alone.
 - **Social: videos no longer fail with "prompt: size must be between 0 and 2500".** Long brand voice notes are shortened to fit the video generator's limit, and a LinkedIn post's video describes only that post's product. Studio says straight away when a prompt you wrote is too long.

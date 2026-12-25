@@ -84,6 +84,12 @@ describe("placeLink", () => {
       expect(placeLink(`Try this: ${url}`, go)).toBe(`Try this: ${url}\n\n${go}`);
     }
   });
+  it("takes the whole link, and only real links to the site", () => {
+    expect(placeLink("Go https://products.revalorllc.com/business?c=a:b&next=/x#proactive now", go)).toBe(`Go ${go} now`);
+    for (const text of ["hi@products.revalorllc.com", "https://example.com/?to=https://products.revalorllc.com/business"]) {
+      expect(placeLink(text, go)).toBe(`${text}\n\n${go}`);
+    }
+  });
   it("keeps the characters around the link", () => {
     expect(placeLink("**https://products.revalorllc.com/business#proactive**", go)).toBe(`**${go}**`);
     expect(placeLink("Products.revalorllc.com/business#proactive\u2014free to start", go)).toBe(`${go}\u2014free to start`);
