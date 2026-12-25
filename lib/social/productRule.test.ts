@@ -65,6 +65,7 @@ describe("withOpeningLine", () => {
   });
   it("never repeats a hook the caption already has, and copes with no hook", () => {
     expect(withOpeningLine(`${hook}\n\nProactive.`, hook, "proactive")).toBe(`${hook}\n\nProactive.`);
+    expect(withOpeningLine("The hardest part of leading isn\u2019t the decision itself! Proactive.", hook.replace("'", "\u2019"), "proactive")).toBe("The hardest part of leading isn\u2019t the decision itself! Proactive.");
     expect(withOpeningLine("Proactive.", null, "proactive")).toBe("Proactive.");
     expect(withOpeningLine("Proactive.", "  ", "proactive")).toBe("Proactive.");
   });
@@ -77,6 +78,17 @@ describe("placeLink", () => {
   });
   it("swaps a products-site link for the tracked one instead of adding a second", () => {
     expect(placeLink("Start: https://products.revalorllc.com/wellness#elevate.\n\n#tag", go)).toBe(`Start: ${go}.\n\n#tag`);
+  });
+  it("never overwrites the AI quiz or the site's other pages", () => {
+    for (const url of ["https://products.revalorllc.com/ai-quiz?src=facebook", "https://products.revalorllc.com/business/blog", "https://products.revalorllc.com/visionworkx/waitlist"]) {
+      expect(placeLink(`Try this: ${url}`, go)).toBe(`Try this: ${url}\n\n${go}`);
+    }
+  });
+  it("keeps the characters around the link", () => {
+    expect(placeLink("**https://products.revalorllc.com/business#proactive**", go)).toBe(`**${go}**`);
+    expect(placeLink("Products.revalorllc.com/business#proactive\u2014free to start", go)).toBe(`${go}\u2014free to start`);
+    expect(placeLink("(https://products.revalorllc.com/kids?utm_source=x#mindbit), now", go)).toBe(`(${go}), now`);
+    expect(placeLink("Visit https://products.revalorllc.com.", go)).toBe(`Visit ${go}.`);
   });
   it("leaves links to other sites alone", () => {
     expect(placeLink("See https://directory.revalorllc.com/join", go)).toBe(`See https://directory.revalorllc.com/join\n\n${go}`);

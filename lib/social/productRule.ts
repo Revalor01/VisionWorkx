@@ -103,6 +103,8 @@ export function applyProductRule(post: { link_url: string | null; hook: string |
   return { ok: true, product, name, link, caption, hook };
 }
 
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 /**
  * A Facebook text or photo post: the hook opens it (Facebook has no separate title, so
  * without this the first line was silently dropped), with the product still named in what
@@ -110,23 +112,26 @@ export function applyProductRule(post: { link_url: string | null; hook: string |
  */
 export function withOpeningLine(caption: string, hook: string | null, product: string): string {
   const line = hook?.trim();
-  if (!line || caption.includes(line)) return caption;
+  if (!line || plain(caption).includes(plain(line))) return caption;
   const prefix = `${POST_PRODUCTS[product].name} — try it free.\n\n`;
   const text = `${line}\n\n${caption.startsWith(prefix) ? caption.slice(prefix.length) : caption}`;
   return mentions(text.slice(0, VISIBLE_CHARS), product) ? text : `${prefix}${text}`;
 }
 
+// The products site's home and section pages, with or without a #product. Its other pages
+// (the AI quiz, blogs, a waitlist) are linked on purpose and never match. Keep in step with
+// revalor-admin lib/renaissance/postProduct.ts.
+const PRODUCT_PAGE_LINK = /(?:https?:\/\/)?products\.revalorllc\.com(?:\/(?:business|wellness|kids|consulting))?\/?(?:\?[\w\-.=&%~+]*[\w\-=&%~+])?(?:#[\w-]+)?(?![\w/?#-])/gi;
+
 /**
- * Puts the post's tracked link in the text once: in place of the products-site link the
- * text already has, or at the end when it has none. Any further products-site links
- * become the tracked link too, so no post sends people to two different pages. Pure.
+ * Puts the post's tracked link in the text: in place of the product-page link the text
+ * already has, or at the end when it has none, so a post never points to two products. Pure.
  */
 export function placeLink(text: string, link: string): string {
   let found = false;
-  const out = text.replace(/(?:https?:\/\/)?products\.revalorllc\.com[^\s)]*/g, (raw) => {
+  const out = text.replace(PRODUCT_PAGE_LINK, () => {
     found = true;
-    const tail = raw.match(/[.,;:!?]+$/)?.[0] ?? "";
-    return `${link}${tail}`;
+    return link;
   });
   return found ? out : `${text}\n\n${link}`;
 }
