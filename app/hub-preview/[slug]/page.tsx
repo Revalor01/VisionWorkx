@@ -13,14 +13,15 @@ import Microsite from "../../sites/_components/Microsite";
 
 // Owner-only preview of the Hub draft (or of what's live when there's no draft).
 // /hub-preview/<workspace slug>?view=site|profile. Never indexed, never public.
+// A free listing can also pass ?template=&preset= to see its directory page in a paid look.
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Preview — Revalor Hub", robots: { index: false, follow: false } };
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string; template?: string; preset?: string }> };
 
 export default async function HubPreviewPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { view } = await searchParams;
+  const { view, template: tryTemplate, preset } = await searchParams;
   const { workspace, role } = await requireWorkspace(slug);
   if (role !== "owner") redirect(`/workspace/${slug}`);
   const state = await loadEditorState(workspace.id);
@@ -42,6 +43,12 @@ export default async function HubPreviewPage({ params, searchParams }: Props) {
     updated_at: new Date().toISOString(),
     categories: d.categories.map((s, i) => ({ id: s, slug: s, name: names.get(s) ?? s, description: null, position: i })),
   };
+  // Display only, and only for plans that can't style: a paid look on the owner's own content.
+  // Unknown values fall back to a real template / preset in templates.ts.
+  const paidLook = !can(state.tier, "styling") && !!tryTemplate;
+  const shown: HubListingWithCategories = paidLook
+    ? { ...listing, tier: "microsite", subdomain: null, template_key: templateFor(tryTemplate).key, theme: { preset } }
+    : listing;
   const raw: HubSection[] = d.sections.filter((s) => s.visible).map((s, i) => ({ id: String(i), type: s.type, position: i, content: s.content }));
   const sections = sectionsFor(state.tier, raw);
   const showSite = can(state.tier, "microsite") && view !== "profile";
@@ -52,7 +59,12 @@ export default async function HubPreviewPage({ params, searchParams }: Props) {
     <div>
       <div className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-2 bg-amber-400 px-4 py-2 text-sm text-slate-900">
         <p>
-          <strong>Preview</strong> — {state.draft ? "your unpublished draft. Visitors can't see this yet." : "this is what's live now."}
+          <strong>Preview</strong> —{" "}
+          {paidLook
+            ? "a paid look, for comparison. Your live page keeps the Standard look and nothing is saved."
+            : state.draft
+              ? "your unpublished draft. Visitors can't see this yet."
+              : "this is what's live now."}
         </p>
         <div className="flex items-center gap-2">
           {can(state.tier, "microsite") && (
@@ -67,7 +79,7 @@ export default async function HubPreviewPage({ params, searchParams }: Props) {
       {showSite ? (
         <Microsite listing={listing} sections={orderSections(template, sections)} template={template} theme={themeFor(template, d.theme)} />
       ) : (
-        <Profile listing={listing} sections={sections} href={(p) => `/hub${p}`} preview />
+        <Profile listing={shown} sections={sections} href={(p) => `/hub${p}`} preview />
       )}
     </div>
   );
