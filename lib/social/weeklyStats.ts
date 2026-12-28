@@ -5,9 +5,9 @@ import { createServiceClient } from "@/lib/supabase";
 // so cross-product stats have to go through the Management API's SQL
 // endpoint rather than a local Supabase client. Same technique the Ops
 // Dashboard already uses for storage-size aggregation.
-// Chorebit, FeelFlow and MindBit share one Supabase project (2026-10-11),
-// each in its own schema.
-export const REVALOR_KIDS_REF = "uzxspbwpgcmyemqpbgkf";
+// Chorebit, FeelFlow and MindBit each have their own schema in the Revalor
+// Wellness Supabase project (2026-12-28).
+export const REVALOR_KIDS_REF = "eqopjnucrfzlcdfgyhqc";
 export const CHOREBIT_REF = REVALOR_KIDS_REF;
 export const FEELFLOW_REF = REVALOR_KIDS_REF;
 export const MINDBIT_REF = REVALOR_KIDS_REF;
