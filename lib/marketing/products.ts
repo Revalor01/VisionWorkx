@@ -33,9 +33,9 @@ export function audienceProfileTable(source: MarketingAudienceSource): string | 
   return `${source.schema}.${source.profileTable ?? "profiles"}`;
 }
 
-// The shared "Revalor Kids" Supabase project (2026-10-11). Must match
+// Revalor Kids lives in the Revalor Wellness project (2026-12-28). Must match
 // REVALOR_KIDS_REF in lib/social/weeklyStats.ts and revalor-admin/lib/lines.ts.
-const REVALOR_KIDS_PROJECT_REF = "uzxspbwpgcmyemqpbgkf";
+const REVALOR_KIDS_PROJECT_REF = "eqopjnucrfzlcdfgyhqc";
 
 // The shared "Revalor Wellness" Supabase project (2026-10-16): sanctum,
 // proactive and elevate schemas, one shared auth.users. Must match
