@@ -55,7 +55,7 @@ export default function PayClient({ token, state, planId, billing, business, con
               <span>
                 I have read and agree to the <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a> and{" "}
                 <a href={legal.privacy} target="_blank" rel="noopener noreferrer">Privacy Policy</a>, including the <strong>automatic renewal</strong>,{" "}
-                <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong>, and <strong>binding arbitration and class-action waiver</strong>.
+                <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong> (except a full refund if you cancel within 48 hours and before your build begins), and <strong>binding arbitration and class-action waiver</strong>.
                 The Terms include our <a href={legal.prohibited} target="_blank" rel="noopener noreferrer">Prohibited Businesses Policy</a>.
               </span>
             </label>

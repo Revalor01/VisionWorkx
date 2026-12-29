@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: hubUrl("/get-listed") },
 };
 
-export default async function GetListedPage() {
+export default async function GetListedPage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
+  const { plan } = await searchParams;
   const href = await hubLinker();
-  return <GetListedClient joinHref={href(HUB_JOIN_PATH)} directoryHref={href("/")} compareHref={href("/microsite-vs-website")} legal={{ terms: href("/terms"), privacy: href("/privacy"), prohibited: href("/prohibited-businesses") }} />;
+  return <GetListedClient urlPlan={typeof plan === "string" ? plan : undefined} joinHref={href(HUB_JOIN_PATH)} directoryHref={href("/")} compareHref={href("/microsite-vs-website")} legal={{ terms: href("/terms"), privacy: href("/privacy"), prohibited: href("/prohibited-businesses") }} />;
 }

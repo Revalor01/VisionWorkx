@@ -10,7 +10,19 @@ export const REFUND_WINDOW_HOURS = 48;
 
 /** The label the customer sees, as plain text. The links are added around the named phrases. */
 export const CHECKBOX_TEXT =
-  "I have read and agree to the Terms of Service and Privacy Policy, including the automatic renewal, 3-month minimum term on monthly plans, no-refund policy, and binding arbitration and class-action waiver. The Terms include our Prohibited Businesses Policy.";
+  "I have read and agree to the Terms of Service and Privacy Policy, including the automatic renewal, 3-month minimum term on monthly plans, no-refund policy (except a full refund if you cancel within 48 hours and before your build begins), and binding arbitration and class-action waiver. The Terms include our Prohibited Businesses Policy.";
+
+/** For the free listing: nothing about renewal, minimum term or refunds applies. */
+export const FREE_CHECKBOX_TEXT =
+  "I have read and agree to the Terms of Service and Privacy Policy, including binding arbitration and class-action waiver. The Terms include our Prohibited Businesses Policy.";
+
+/** The one-line summary shown under the plan prices. */
+export function planTermsLine(billing: Billing): string {
+  const terms = billing === "yearly"
+    ? "Yearly plans: auto-renews each year, fees non-refundable except 48h pre-build cancellation."
+    : "Monthly plans: 3-month minimum, auto-renews, fees non-refundable except 48h pre-build cancellation.";
+  return `${terms} Nothing charged today; you pay by emailed link before we build.`;
+}
 
 export function addMonths(d: Date, n: number): Date {
   const out = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()));
@@ -82,7 +94,7 @@ export function orderSummary(plan: Plan, f: OrderFacts): OrderSummary {
   if (f.paid) lines.push({ label: "Setup fee", value: f.setupFee ? usd(f.setupFee) : plan.setup ? "Waived (yearly billing)" : "None" });
   if (f.renewsOn) lines.push({ label: "First renewal", value: longDate(parseIso(f.renewsOn)) });
   const renewal = f.paid
-    ? `Your plan renews automatically every ${per} at ${usd(f.price)} until you cancel. You can cancel anytime in your account settings; cancellation takes effect at the end of the current billing period. Fees are non-refundable, except for a full refund if you cancel within ${f.refundWindowHours} hours and before your build begins.`
+    ? `Your plan renews automatically every ${per} at ${usd(f.price)} until you cancel. You can cancel anytime in your account settings; cancellation takes effect at the end of the current billing period${f.billing === "monthly" ? ", and any 3-month minimum still applies" : ""}. Fees are non-refundable, except for a full refund if you cancel within ${f.refundWindowHours} hours and before your build begins.`
     : null;
   const minimum = f.minimumTermEnds
     ? `3-month minimum: if you cancel before ${longDate(parseIso(f.minimumTermEnds))}, you will owe the remaining months (up to ${usd(f.minimumTermMax)}).`

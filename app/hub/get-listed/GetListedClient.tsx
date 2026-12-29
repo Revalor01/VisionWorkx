@@ -2,20 +2,24 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  ADDONS, ADDON_TRIAL_DAYS, PLANS, addonAllowed, addonById, addonPrice, dueAtLaunch, planById, planPrice, setupDue, usd, visibleChecklist,
+  ADDONS, ADDON_TRIAL_DAYS, PLANS, addonAllowed, addonById, addonPrice, dueAtLaunch, initialPlan, isFreeOnly, planById, planPrice, setupDue, usd, visibleChecklist,
   type AddonId, type Billing, type PlanId,
 } from "@/lib/hub/getListed";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
-import { orderFacts, orderSummary } from "@/lib/hub/terms";
+import { orderFacts, orderSummary, planTermsLine } from "@/lib/hub/terms";
 import { submitEnquiry } from "./actions";
 
-const STORE = "hub-get-listed-v1";
+// v2: v1 saved the old pre-selected paid plan for every visitor, so its plan is not trusted.
+const STORE = "hub-get-listed-v2";
+const OLD_STORE = "hub-get-listed-v1";
 const STEPS = ["Choose a plan", "Gather your checklist", "Send it to us", "Approve and go live"];
 
 export interface LegalHrefs { terms: string; privacy: string; prohibited: string }
 
-export default function GetListedClient({ joinHref, directoryHref, compareHref, legal }: { joinHref?: string; directoryHref: string; compareHref: string; legal: LegalHrefs }) {
-  const [planId, setPlanId] = useState<PlanId>("page");
+export default function GetListedClient({ joinHref, directoryHref, compareHref, legal, urlPlan }: { joinHref?: string; directoryHref: string; compareHref: string; legal: LegalHrefs; urlPlan?: string }) {
+  const [planId, setPlanId] = useState<PlanId>(() => initialPlan(urlPlan, undefined));
+  // Only a plan the visitor picked is remembered.
+  const [picked, setPicked] = useState(() => !!planById(urlPlan ?? ""));
   const [billing, setBilling] = useState<Billing>("monthly");
   const [addonId, setAddonId] = useState<AddonId>("none");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -32,24 +36,29 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(STORE) ?? "{}");
-      if (planById(s.planId)) setPlanId(s.planId);
+      const saved = localStorage.getItem(STORE);
+      const s = JSON.parse(saved ?? localStorage.getItem(OLD_STORE) ?? "{}");
+      if (saved && planById(s.planId)) {
+        setPlanId(initialPlan(urlPlan, s.planId));
+        setPicked(true);
+      }
       if (s.billing === "yearly") setBilling("yearly");
       if (addonById(s.addonId)) setAddonId(s.addonId);
       if (s.checks && typeof s.checks === "object") setChecks(s.checks);
     } catch {}
     setLoaded(true);
-  }, []);
+  }, [urlPlan]);
   /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ planId, billing, addonId, checks })); } catch {}
-  }, [loaded, planId, billing, addonId, checks]);
+    try { localStorage.setItem(STORE, JSON.stringify({ planId: picked ? planId : undefined, billing, addonId, checks })); } catch {}
+  }, [loaded, picked, planId, billing, addonId, checks]);
 
   const plan = planById(planId)!;
   const yearly = billing === "yearly" && plan.yearly !== null;
   const bill: Billing = yearly ? "yearly" : "monthly";
   const addon = addonAllowed(plan) ? addonById(addonId)! : ADDONS[0];
+  const free = isFreeOnly(plan.id, addon.id);
   const items = useMemo(() => visibleChecklist(plan, addon.id), [plan, addon.id]);
   const done = items.filter((i) => checks[i.id]).length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
@@ -134,13 +143,16 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
                       </li>
                     ))}
                   </ul>
-                  <button type="button" aria-pressed={on} onClick={() => setPlanId(p.id)} className="gl-pick">
+                  <button type="button" aria-pressed={on} onClick={() => { setPlanId(p.id); setPicked(true); }} className="gl-pick">
                     {on ? "Selected" : `Choose ${p.name}`}
                   </button>
                 </div>
               );
             })}
           </div>
+          <p className="gl-terms-line" data-testid="gl-terms-line">
+            {planTermsLine(billing)} <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a>
+          </p>
 
           {addonAllowed(plan) ? (
             <div className="gl-addons">
@@ -193,22 +205,23 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
             <h3>Your summary</h3>
             <dl>
               <div><dt>Plan</dt><dd>{plan.name}</dd></div>
-              <div><dt>Billing</dt><dd>{yearly ? "Yearly" : "Monthly"}</dd></div>
+              <div><dt>Billing</dt><dd>{free ? "None" : yearly ? "Yearly" : "Monthly"}</dd></div>
               <div><dt>{plan.name}</dt><dd>{plan.monthly === 0 ? "Free" : `${usd(planPrice(plan, bill))}${per}`}</dd></div>
               <div><dt>One-time setup</dt><dd>{setupDue(plan, bill) ? usd(setupDue(plan, bill)) : plan.setup ? "Waived" : "None"}</dd></div>
               {addon.id !== "none" ? <div><dt>{addon.name}</dt><dd>{usd(addonPrice(addon, bill))}{per} after trial</dd></div> : null}
             </dl>
             <div className="gl-due">
-              <span>Due at launch</span>
+              <span>{free ? "Due now" : "Due when you pay"}</span>
               <strong data-testid="gl-due">{usd(dueAtLaunch(plan, bill))}</strong>
               <small>
-                {setupDue(plan, bill) ? "Setup plus your first " : "Your first "}{yearly ? "year" : "month"}.
+                {free ? "The free listing costs nothing and has no minimum term." : `${setupDue(plan, bill) ? "Setup plus your first " : "Your first "}${yearly ? "year" : "month"}.`}
                 {addon.id !== "none" ? ` Add-on billed after its ${ADDON_TRIAL_DAYS}-day free trial.` : ""}
-                {plan.monthly === 0 ? " Nothing to pay for a free listing." : ""}
               </small>
             </div>
 
-            {sent ? (
+            {free ? (
+              <a href={joinHref} className="hub-btn hub-btn-copper" data-testid="gl-free-cta">Get Listed FREE</a>
+            ) : sent ? (
               <div className="gl-thanks" role="status">
                 <h4>Thanks, we’ve got it</h4>
                 <p>We’ll email you within one business day to confirm and collect your files.</p>
@@ -241,7 +254,7 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
                       I have read and agree to the{" "}
                       <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a> and{" "}
                       <a href={legal.privacy} target="_blank" rel="noopener noreferrer">Privacy Policy</a>, including the{" "}
-                      <strong>automatic renewal</strong>, <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong>, and{" "}
+                      <strong>automatic renewal</strong>, <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong> (except a full refund if you cancel within 48 hours and before your build begins), and{" "}
                       <strong>binding arbitration and class-action waiver</strong>. The Terms include our{" "}
                       <a href={legal.prohibited} target="_blank" rel="noopener noreferrer">Prohibited Businesses Policy</a>.
                     </span>
