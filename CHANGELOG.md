@@ -4,6 +4,7 @@ Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
 
+- **The modules database is moving into the main VisionWorkx database.** The new tables are recorded as a migration, and file rules that let any signed-in account read or upload documents are removed.
 - **Kids stats and audiences now come from the shared database.** Chorebit, FeelFlow and MindBit weekly stats and marketing audiences read the Revalor Wellness Supabase project. Merge when the Kids apps are switched over.
 - **Social: Facebook text and photo posts keep their opening line and don't get a second link.**
   - **Opening line:** a Facebook text or photo post's hook was never sent, so posts started mid-thought. It now opens the post, with the product still named in what people see first.
