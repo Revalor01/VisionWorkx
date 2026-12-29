@@ -3,7 +3,7 @@
 import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { modulesConfigured, modulesServiceClient } from "@/lib/modules/supabase";
-import { enquiryEmail, parseEnquiry, planById } from "@/lib/hub/getListed";
+import { enquiryEmail, isFreeOnly, parseEnquiry, planById } from "@/lib/hub/getListed";
 import { clientIp, recordAcceptance } from "@/lib/hub/acceptanceServer";
 import { hubUrl } from "@/lib/hub/host";
 import { createSignup } from "@/lib/hub/signupServer";
@@ -28,6 +28,7 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
   const parsed = parseEnquiry(raw);
   if (!parsed.ok) return parsed;
   const e = parsed.value;
+  if (isFreeOnly(e.plan, e.addon)) return { ok: false, error: "The free listing has its own quick signup: use Get Listed FREE." };
 
   // Clickwrap: the box must be ticked and the version current. Checked on the server, never trusted from the page.
   const accepted = checkAcceptance(raw);
@@ -57,7 +58,7 @@ export async function submitEnquiry(raw: unknown): Promise<EnquiryResult> {
   const acceptedAt = new Date();
   try {
     if (!modulesConfigured()) throw new Error("modules database not configured");
-    const acceptanceId = await recordAcceptance({ email: e.email, tier: e.plan, billing: e.billing, ip: clientIp(h.get("x-forwarded-for")), userAgent: h.get("user-agent"), now: acceptedAt });
+    const acceptanceId = await recordAcceptance({ email: e.email, tier: e.plan, billing: e.billing, addon: e.addon, ip: clientIp(h.get("x-forwarded-for")), userAgent: h.get("user-agent"), now: acceptedAt });
     // The approval queue (Revalor reviews it, then sends the payment link).
     await createSignup({ name: e.name, business: e.business, email: e.email, phone: e.phone, tier: e.plan, billing: e.billing, addon: e.addon, ready: e.ready, acceptanceId });
   } catch (err) {

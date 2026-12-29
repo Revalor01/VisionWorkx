@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { modulesServiceClient } from "@/lib/modules/supabase";
 import { planById, type Billing, type PlanId } from "./getListed";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, legalText, needsReacceptance } from "./legal";
-import { CHECKBOX_TEXT, orderFacts } from "./terms";
+import { CHECKBOX_TEXT, FREE_CHECKBOX_TEXT, orderFacts } from "./terms";
 
 // Proof of agreement. One append-only row per acceptance (table vw_hub_terms_acceptances: the
 // database refuses UPDATE, DELETE and TRUNCATE). Server only: uses the service role.
@@ -18,6 +18,8 @@ export interface AcceptanceInput {
   ip: string | null;
   userAgent: string | null;
   source?: AcceptanceSource;
+  /** VisionWorkx add-on chosen with the plan; a paid one on the free listing means the paid wording. */
+  addon?: string;
   customerId?: string | null;
   now?: Date;
 }
@@ -46,7 +48,7 @@ export function acceptanceRow(i: AcceptanceInput) {
     minimum_term_months: f.minimumTermMonths,
     minimum_term_ends: f.minimumTermEnds,
     refund_window_hours: f.refundWindowHours,
-    checkbox_text: CHECKBOX_TEXT,
+    checkbox_text: plan.id === "listing" && (i.addon ?? "none") === "none" ? FREE_CHECKBOX_TEXT : CHECKBOX_TEXT,
     source: i.source ?? "signup",
   };
 }

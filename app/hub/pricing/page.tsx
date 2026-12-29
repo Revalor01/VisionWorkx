@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HUB_JOIN_PATH } from "@/lib/hub/config";
 import { ADDONS, ADDON_TRIAL_DAYS, ADDON_YEARLY_DISCOUNT, PLANS, usd } from "@/lib/hub/getListed";
+import { planTermsLine } from "@/lib/hub/terms";
 import { hubUrl } from "@/lib/hub/host";
 import { hubLinker } from "@/lib/hub/request";
 
@@ -55,7 +56,7 @@ export default async function PricingPage() {
                       Get Listed FREE
                     </Link>
                   ) : (
-                    <Link href={`${href("/get-listed")}#plans`} className="h2-btn h2-btn-ghost">
+                    <Link href={`${href("/get-listed")}?plan=${p.id}#plans`} className="h2-btn h2-btn-ghost">
                       Choose {p.name}
                     </Link>
                   )}
@@ -63,7 +64,10 @@ export default async function PricingPage() {
               );
             })}
           </ul>
-          <p className="h2-fine" style={{ marginTop: 20 }}>
+          <p className="h2-fine" style={{ marginTop: 20 }} data-testid="pricing-terms-line">
+            {planTermsLine("monthly")} Yearly plans also auto-renew and are non-refundable, with the same 48h exception.
+          </p>
+          <p className="h2-fine">
             Paid plans are reviewed by Revalor before you pay. Billing, renewal, minimum term and cancellation are set out in the{" "}
             <Link href={href("/terms")}>Terms of Service</Link> and shown again before checkout.
           </p>

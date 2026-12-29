@@ -55,7 +55,7 @@ export default function HubTermsGate({ slug, version, links }: Props) {
             I have read and agree to the{" "}
             <a href={links.terms} target="_blank" rel="noopener noreferrer" className="underline">Terms of Service</a> and{" "}
             <a href={links.privacy} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>, including the{" "}
-            <strong>automatic renewal</strong>, <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong>, and{" "}
+            <strong>automatic renewal</strong>, <strong>3-month minimum term on monthly plans</strong>, <strong>no-refund policy</strong> (except a full refund if you cancel within 48 hours and before your build begins), and{" "}
             <strong>binding arbitration and class-action waiver</strong>. The Terms include our{" "}
             <a href={links.prohibited} target="_blank" rel="noopener noreferrer" className="underline">Prohibited Businesses Policy</a>.
           </span>

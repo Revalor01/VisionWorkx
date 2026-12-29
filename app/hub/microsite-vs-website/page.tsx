@@ -25,7 +25,7 @@ export default async function MicrositeVsWebsitePage() {
           <h1>Get your business online for a fraction of what a full website costs.</h1>
           <p className="mv-lede">Most local customers search online before they call. A microsite gives them what they’re looking for, in one page, built and hosted for you.</p>
           <div className="mv-cta">
-            <Link href={href("/get-listed")} className="hub-btn hub-btn-copper hub-btn-pill">Start my microsite</Link>
+            <Link href={`${href("/get-listed")}?plan=page`} className="hub-btn hub-btn-copper hub-btn-pill">Start my microsite</Link>
             <a href="#costs" className="hub-btn hub-btn-outline-light hub-btn-pill">Compare the costs</a>
           </div>
           <div className="mv-compare">

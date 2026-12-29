@@ -70,6 +70,16 @@ export const ADDON_TRIAL_DAYS = 14;
 export function planById(id: string): Plan | undefined {
   return PLANS.find((p) => p.id === id);
 }
+/** The plan /get-listed opens on: one the visitor chose (link or earlier pick), otherwise Free. Never a paid default. */
+export function initialPlan(fromUrl: string | undefined, stored: string | undefined): PlanId {
+  return planById(fromUrl ?? "")?.id ?? planById(stored ?? "")?.id ?? "listing";
+}
+
+/** True when nothing will ever be charged: the free listing with no paid add-on. */
+export function isFreeOnly(plan: PlanId, addon: AddonId): boolean {
+  return plan === "listing" && addon === "none";
+}
+
 export function addonById(id: string): Addon | undefined {
   return ADDONS.find((a) => a.id === id);
 }
