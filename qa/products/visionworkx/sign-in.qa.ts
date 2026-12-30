@@ -74,8 +74,14 @@ qa(
       await page.getByRole("button", { name: "Save password" }).click();
       await test.step("the password is accepted (a refusal shows its message here)", async () => {
         const result = page.locator('section[aria-labelledby="pw-title"] p[aria-live]');
-        // Success redirects away at once, so either the message or the new page counts.
-        await expect.poll(async () => (page.url().includes("set-password") ? (await result.textContent().catch(() => "")) || "" : "Password saved"), { timeout: 15_000 }).toContain("Password saved");
+        // Success redirects away at once, so either the message or the new page counts. Each read is
+        // short: during the redirect the message disappears, and an open-ended read would wait for it forever.
+        await expect
+          .poll(async () => {
+            if (!page.url().includes("set-password")) return "Password saved";
+            return (await result.textContent({ timeout: 500 }).catch(() => "")) || "";
+          }, { timeout: 15_000 })
+          .toContain("Password saved");
       });
       await expect(page).toHaveURL(new RegExp(`/workspace/${qaWorkspace.slug}`));
       expect(await passwordWorks(qaWorkspace.owner.email, pw)).toBe(true);
