@@ -5,7 +5,8 @@ import { expect, qa, test } from "../../lib/qa";
 qa({ id: "sanctum/public/pages-load", area: "Public", title: "Welcome, pricing and login pages load", smoke: true }, async ({ page }) => {
   await test.step("welcome", async () => {
     await page.goto("/auth/welcome");
-    await expect(page.getByRole("heading", { name: "Sanctum", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "A quiet place to check in with yourself." })).toBeVisible();
+    await expect(page.locator('a[href="/auth/signup"]').first(), "welcome offers sign-up").toBeVisible();
   });
   await test.step("pricing", async () => {
     await page.goto("/auth/pricing");

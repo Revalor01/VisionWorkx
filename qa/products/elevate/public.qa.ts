@@ -4,7 +4,7 @@ import { expect, qa, test } from "../../lib/qa";
 
 qa({ id: "elevate/public/pages-load", area: "Public", title: "Welcome, pricing, login, privacy and terms load", smoke: true }, async ({ page }) => {
   const pages = [
-    { path: "/auth/welcome", heading: "Elevate" },
+    { path: "/auth/welcome", heading: "Grow on purpose, one small experiment at a time." },
     { path: "/auth/pricing", heading: "Choose your plan" },
     { path: "/auth/login", heading: "Welcome back" },
     { path: "/privacy", heading: "Privacy Policy" },
@@ -14,6 +14,7 @@ qa({ id: "elevate/public/pages-load", area: "Public", title: "Welcome, pricing, 
     await test.step(p.path, async () => {
       await page.goto(p.path);
       await expect(page.getByRole("heading", { name: p.heading, exact: true })).toBeAttached();
+      if (p.path === "/auth/welcome") await expect(page.locator('a[href="/auth/signup"]').first(), "welcome offers sign-up").toBeVisible();
     });
   }
 });

@@ -4,7 +4,7 @@ import { expect, qa, test } from "../../lib/qa";
 
 qa({ id: "proactive/public/pages-load", area: "Public", title: "Welcome, pricing, login, privacy and terms load", smoke: true }, async ({ page }) => {
   const pages = [
-    { path: "/auth/welcome", heading: "Proactive" },
+    { path: "/auth/welcome", heading: "Clearer thinking and better decisions for people who run things." },
     { path: "/auth/pricing", heading: "Choose Your Plan" },
     { path: "/auth/login", heading: "Welcome back" },
     { path: "/privacy", heading: "Privacy Policy" },
@@ -14,6 +14,7 @@ qa({ id: "proactive/public/pages-load", area: "Public", title: "Welcome, pricing
     await test.step(p.path, async () => {
       await page.goto(p.path);
       await expect(page.getByRole("heading", { name: p.heading, exact: true })).toBeVisible();
+      if (p.path === "/auth/welcome") await expect(page.locator('a[href="/auth/signup"]').first(), "welcome offers sign-up").toBeVisible();
     });
   }
 });
