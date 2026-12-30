@@ -41,7 +41,7 @@ describe("free plan first", () => {
 
 describe("terms shown up front", () => {
   it("says the minimum, renewal, refund exception and when payment happens", () => {
-    expect(planTermsLine("monthly")).toBe("Monthly plans: 3-month minimum, auto-renews, fees non-refundable except 48h pre-build cancellation. Nothing charged today; you pay by emailed link before we build.");
+    expect(planTermsLine("monthly")).toBe("Monthly plans: 3-month minimum, auto-renews, fees non-refundable. Cancel within 48 hours of signing up, before we build, for a full refund. Nothing charged today; you pay by emailed link before we build.");
     expect(planTermsLine("yearly")).not.toContain("3-month");
     expect(page()).toContain("Nothing charged today; you pay by emailed link before we build.");
     expect(page()).not.toContain("Pay at launch");

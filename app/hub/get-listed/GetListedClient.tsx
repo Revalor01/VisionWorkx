@@ -123,7 +123,8 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
               <li><a href="https://www.ncccc.com/" target="_blank" rel="noopener noreferrer">Proud member of the New Castle County Chamber of Commerce</a></li>
               <li>Powering a private community directory — 14 members, 10 business listings</li>
             </ul>
-            <p><strong>Paid plans: Nothing charged today. Pay by emailed link before we build. 48h pre-build cancellation.</strong></p>
+            <Testimonials />
+            <p><strong>Paid plans: Nothing charged today. Pay by emailed link before we build. Cancel within 48 hours of signing up, before we build, for a full refund.</strong></p>
           </div>
           <div className="gl-plans">
             {PLANS.map((p) => {
@@ -162,8 +163,6 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
           <p className="gl-terms-line" data-testid="gl-terms-line">
             {planTermsLine(billing)} <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a>
           </p>
-
-          <Testimonials />
 
           {addonAllowed(plan) ? (
             <div className="gl-addons">
