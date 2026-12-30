@@ -19,9 +19,9 @@ export const FREE_CHECKBOX_TEXT =
 /** The one-line summary shown under the plan prices. */
 export function planTermsLine(billing: Billing): string {
   const terms = billing === "yearly"
-    ? "Yearly plans: auto-renews each year, fees non-refundable except 48h pre-build cancellation."
-    : "Monthly plans: 3-month minimum, auto-renews, fees non-refundable except 48h pre-build cancellation.";
-  return `${terms} Nothing charged today; you pay by emailed link before we build.`;
+    ? "Yearly plans: auto-renews each year, fees non-refundable."
+    : "Monthly plans: 3-month minimum, auto-renews, fees non-refundable.";
+  return `${terms} Cancel within 48 hours of signing up, before we build, for a full refund. Nothing charged today; you pay by emailed link before we build.`;
 }
 
 export function addMonths(d: Date, n: number): Date {
