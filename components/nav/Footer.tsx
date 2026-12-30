@@ -96,7 +96,6 @@ export default function Footer() {
             </p>
             <ul className="space-y-2 text-sm">
               <li><Link href="/workspace/login" className="hover:text-white transition-colors">Client login</Link></li>
-              <li><Link href="/login" className="hover:text-white transition-colors">Legacy app login</Link></li>
             </ul>
           </div>
         </div>
