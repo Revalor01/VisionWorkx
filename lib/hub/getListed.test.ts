@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addonPrice, dueAtLaunch, enquiryEmail, parseEnquiry, planById, setupDue, visibleChecklist } from "./getListed";
+import { addonPrice, dueAtLaunch, enquiryEmail, parseEnquiry, planById, setupDue, visibleChecklist, priceSmallPrint } from "./getListed";
 
 const base = { name: "Pat", business: "Harbor Line Plumbing", email: "Pat@Example.com", phone: "(302) 555-0142", plan: "plus", billing: "monthly", addon: "none", ready: ["name", "phone"] };
 
@@ -64,5 +64,19 @@ describe("enquiryEmail", () => {
     expect(text).toContain("Due at launch: $288");
     expect(text).toContain("[x] Business name");
     expect(text).toContain("2 of ");
+  });
+});
+
+describe("plan card small print (monthly is always the headline)", () => {
+  const card = (id: string) => priceSmallPrint(planById(id)!);
+  it("says the free listing has no fee and no minimum", () => {
+    expect(card("listing")).toEqual(["No setup fee, no minimum term."]);
+  });
+  it("shows the yearly price under Hub Page", () => {
+    expect(card("page")).toEqual(["or $279/year ($23.25/mo, save $69). No setup fee."]);
+  });
+  it("shows the yearly price and keeps the monthly setup visible on Plus and Pro", () => {
+    expect(card("plus")).toEqual(["$199 one-time setup on monthly.", "or $855/year ($71.25/mo, save $213, $199 setup waived yearly)."]);
+    expect(card("pro")).toEqual(["$199 one-time setup on monthly.", "or $1,525/year ($127.08/mo, save $383, $199 setup waived yearly)."]);
   });
 });

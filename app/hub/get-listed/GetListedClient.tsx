@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  ADDONS, ADDON_TRIAL_DAYS, PLANS, addonAllowed, addonById, addonPrice, dueAtLaunch, initialPlan, isFreeOnly, planById, planPrice, setupDue, usd, visibleChecklist,
+  ADDONS, ADDON_TRIAL_DAYS, PLANS, addonAllowed, addonById, addonPrice, dueAtLaunch, initialPlan, priceSmallPrint, isFreeOnly, planById, planPrice, setupDue, usd, visibleChecklist,
   type AddonId, type Billing, type PlanId,
 } from "@/lib/hub/getListed";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
@@ -120,7 +120,6 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
           <div className="gl-plans">
             {PLANS.map((p) => {
               const on = p.id === planId;
-              const y = billing === "yearly" && p.yearly !== null;
               return (
                 <div key={p.id} className={`gl-plan${on ? " on" : ""}`} data-testid={`plan-${p.id}`}>
                   <div className="gl-plan-top">
@@ -129,12 +128,14 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
                   </div>
                   <p className="gl-blurb">{p.blurb}</p>
                   <div className="gl-price">
-                    <strong>{p.monthly === 0 ? "Free" : usd(planPrice(p, y ? "yearly" : "monthly"))}</strong>
-                    <span>{p.monthly === 0 ? "" : y ? "/year" : "/month"}</span>
+                    <strong>{p.monthly === 0 ? "Free" : usd(p.monthly)}</strong>
+                    <span>{p.monthly === 0 ? "" : "/month"}</span>
                   </div>
-                  <p className="gl-setup">
-                    {p.setup ? (y ? `${usd(p.setup)} setup waived on yearly` : `${usd(p.setup)} one-time setup`) : "No setup fee"}
-                  </p>
+                  <div className="gl-setup">
+                    {priceSmallPrint(p).map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                  </div>
                   <ul>
                     {p.features.map((f) => (
                       <li key={f}>

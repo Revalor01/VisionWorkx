@@ -95,6 +95,15 @@ export function planPrice(plan: Plan, billing: Billing): number {
   return billing === "yearly" ? (plan.yearly ?? 0) : plan.monthly;
 }
 
+/** The lines under a card's monthly price. The yearly price is small print there, never the headline. */
+export function priceSmallPrint(plan: Plan): string[] {
+  if (plan.yearly === null) return ["No setup fee, no minimum term."];
+  const perMonth = "$" + (plan.yearly / 12).toFixed(2);
+  const offer = `or ${usd(plan.yearly)}/year (${perMonth}/mo, save ${usd(plan.monthly * 12 - plan.yearly)}`;
+  if (!plan.setup) return [`${offer}). No setup fee.`];
+  return [`${usd(plan.setup)} one-time setup on monthly.`, `${offer}, ${usd(plan.setup)} setup waived yearly).`];
+}
+
 /** One-time setup actually due: waived on yearly billing. */
 export function setupDue(plan: Plan, billing: Billing): number {
   return billing === "yearly" ? 0 : plan.setup;
