@@ -3,6 +3,7 @@
 Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
+- **Get listed: proof and testimonials.** `/hub/get-listed` shows the Chamber membership, the anonymous community directory figures and a bold paid-plan "nothing charged today" line above the plans. A testimonial section is built and stays hidden until a quote is approved (`lib/hub/testimonials.ts`).
 - Revalor Hub: /get-listed starts on the free plan and sends it to the free signup; plan terms show under the prices; free and paid signups save their own consent wording.
 
 - **The modules database is moving into the main VisionWorkx database.** The new tables are recorded as a migration, and file rules that let any signed-in account read or upload documents are removed.

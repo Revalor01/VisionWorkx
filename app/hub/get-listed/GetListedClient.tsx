@@ -8,6 +8,7 @@ import {
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/hub/legal";
 import { orderFacts, orderSummary, planTermsLine } from "@/lib/hub/terms";
 import { submitEnquiry } from "./actions";
+import Testimonials from "./Testimonials";
 
 // v2: v1 saved the old pre-selected paid plan for every visitor, so its plan is not trusted.
 const STORE = "hub-get-listed-v2";
@@ -117,6 +118,13 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
               <button type="button" aria-pressed={billing === "yearly"} onClick={() => setBilling("yearly")}>Yearly · save up to 2 months</button>
             </div>
           </div>
+          <div className="gl-proof" data-testid="gl-proof">
+            <ul>
+              <li><a href="https://www.ncccc.com/" target="_blank" rel="noopener noreferrer">Proud member of the New Castle County Chamber of Commerce</a></li>
+              <li>Powering a private community directory — 14 members, 10 business listings</li>
+            </ul>
+            <p><strong>Paid plans: Nothing charged today. Pay by emailed link before we build. 48h pre-build cancellation.</strong></p>
+          </div>
           <div className="gl-plans">
             {PLANS.map((p) => {
               const on = p.id === planId;
@@ -154,6 +162,8 @@ export default function GetListedClient({ joinHref, directoryHref, compareHref, 
           <p className="gl-terms-line" data-testid="gl-terms-line">
             {planTermsLine(billing)} <a href={legal.terms} target="_blank" rel="noopener noreferrer">Terms of Service</a>
           </p>
+
+          <Testimonials />
 
           {addonAllowed(plan) ? (
             <div className="gl-addons">

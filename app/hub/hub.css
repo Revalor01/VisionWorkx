@@ -332,6 +332,15 @@
 .gl-toggle { display: flex; background: #fff; border: 1px solid #e3e7f0; border-radius: 999px; padding: 4px; }
 .gl-toggle button { border: 0; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; font-size: 15px; background: transparent; color: var(--muted-2); cursor: pointer; }
 .gl-toggle button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.gl-proof { margin: -8px 0 24px; }
+.gl-proof ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: var(--muted); }
+.gl-proof a { font-weight: 700; text-decoration: underline; }
+.gl-proof p { margin: 0; font-size: 17px; color: var(--navy); }
+.gl-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; margin-top: 32px; }
+.gl-quotes h3 { grid-column: 1 / -1; font-size: 20px; }
+.gl-quotes figure { margin: 0; background: #fff; border: 1px solid #e3e7f0; border-radius: 18px; padding: 22px; }
+.gl-quotes blockquote { margin: 0 0 10px; font-size: 17px; }
+.gl-quotes figcaption { font-size: 14px; color: var(--muted); }
 .gl-terms-line { margin: 16px 0 0; font-size: 14px; }
 .gl-terms-line a { text-decoration: underline; }
 .gl-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; align-items: stretch; }
