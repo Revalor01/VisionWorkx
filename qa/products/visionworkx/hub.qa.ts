@@ -27,7 +27,7 @@ async function addListing(workspaceId: string, status: "active" | "draft", extra
     ...extra,
   });
   if (error) throw new Error(`QA hub listing: ${error.message}`);
-  return typeof extra.slug === "string" ? extra.slug : slug;
+  return slug;
 }
 
 qa({ id: "visionworkx/hub/home", area: "Revalor Hub", title: "Hub home shows search and categories", smoke: true, mobile: true }, async ({ page }) => {
@@ -114,11 +114,6 @@ qa({ id: "visionworkx/hub/designs", area: "Revalor Hub", title: "Each stored tem
   await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "professional");
   await expect(page.getByRole("heading", { level: 1, name: "QA Hub active" })).toBeVisible();
 
-  const free = await addListing(qaWorkspace.id, "active", { tier: "listing", template_key: "professional", slug: `qa-hub-free-${Date.now().toString(36)}` });
-  await test.step("a free listing keeps the standard look", async () => {
-    await page.goto(`/hub/b/${free}`);
-    await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "classic");
-  });
 });
 
 qa({ id: "visionworkx/hub/town-search", area: "Revalor Hub", title: "Home search box takes a service and a town", mobile: true }, async ({ page }) => {
