@@ -10,6 +10,11 @@ qa(
       expect(res?.status(), "home status").toBeLessThan(400);
       await expect(page).toHaveTitle(/VisionWorkx/);
     });
+    await test.step("footer offers Client login only (the legacy app login is retired)", async () => {
+      const footer = page.locator("footer");
+      await expect(footer.getByRole("link", { name: "Client login" })).toHaveAttribute("href", "/workspace/login");
+      await expect(footer.getByRole("link", { name: /Legacy app login/i })).toHaveCount(0);
+    });
     await test.step("signup (/start)", async () => {
       const res = await page.goto("/start");
       expect(res?.status(), "/start status").toBeLessThan(400);
