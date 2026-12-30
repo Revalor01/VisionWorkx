@@ -24,12 +24,14 @@ export function sumCostUsd(rows: { cost_usd: number | null }[]): number {
 
 /** This month's receptionist CHAT spend (USD) for a workspace, from stored per-conversation cost. */
 export async function chatCostThisMonth(workspaceId: string): Promise<number> {
-  const { data } = await modulesServiceClient()
+  const { data, error } = await modulesServiceClient()
     .from("vw_receptionist_conversations")
     .select("cost_usd")
     .eq("workspace_id", workspaceId)
     .eq("channel", "chat")
-    .gte("created_at", monthStartIso());
+    .gte("started_at", monthStartIso());
+  // This feeds the cost ceiling: an unreadable total must never count as $0.
+  if (error) throw new Error(`chat cost read failed: ${error.code}`);
   return sumCostUsd((data ?? []) as { cost_usd: number | null }[]);
 }
 

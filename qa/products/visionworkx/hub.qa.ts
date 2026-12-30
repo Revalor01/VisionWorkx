@@ -27,7 +27,7 @@ async function addListing(workspaceId: string, status: "active" | "draft", extra
     ...extra,
   });
   if (error) throw new Error(`QA hub listing: ${error.message}`);
-  return slug;
+  return typeof extra.slug === "string" ? extra.slug : slug;
 }
 
 qa({ id: "visionworkx/hub/home", area: "Revalor Hub", title: "Hub home shows search and categories", smoke: true, mobile: true }, async ({ page }) => {
@@ -108,10 +108,17 @@ qa({ id: "visionworkx/hub/profile", area: "Revalor Hub", title: "An active profi
 
 qa({ id: "visionworkx/hub/designs", area: "Revalor Hub", title: "Each stored template shows its page design" }, async ({ page, qaWorkspace }) => {
   // trades -> Bold, professional -> Professional, food_retail -> Showcase. Unknown keys fall back to Classic (covered by unit tests).
-  const slug = await addListing(qaWorkspace.id, "active", { template_key: "professional" });
+  // Designs are a paid feature (Microsite and up).
+  const slug = await addListing(qaWorkspace.id, "active", { tier: "microsite", template_key: "professional" });
   await page.goto(`/hub/b/${slug}`);
   await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "professional");
   await expect(page.getByRole("heading", { level: 1, name: "QA Hub active" })).toBeVisible();
+
+  const free = await addListing(qaWorkspace.id, "active", { tier: "listing", template_key: "professional", slug: `qa-hub-free-${Date.now().toString(36)}` });
+  await test.step("a free listing keeps the standard look", async () => {
+    await page.goto(`/hub/b/${free}`);
+    await expect(page.locator("article[data-design]")).toHaveAttribute("data-design", "classic");
+  });
 });
 
 qa({ id: "visionworkx/hub/town-search", area: "Revalor Hub", title: "Home search box takes a service and a town", mobile: true }, async ({ page }) => {
@@ -274,6 +281,10 @@ qa({ id: "visionworkx/hub/editor-checks", area: "Revalor Hub", title: "The edito
 
 qa({ id: "visionworkx/hub/terms-clickwrap", area: "Revalor Hub", title: "Get listed needs the Terms box ticked; legal pages are published", mobile: true }, async ({ page }) => {
   await page.goto("/hub/get-listed");
+  await test.step("opens on the free plan: no paid minimum term", async () => {
+    await expect(page.getByTestId("gl-minimum")).toHaveCount(0);
+  });
+  await page.goto("/hub/get-listed?plan=page");
   const send = page.getByRole("button", { name: "Send to Revalor" });
   const box = page.getByLabel(/I have read and agree to the/);
   await expect(box).not.toBeChecked();
