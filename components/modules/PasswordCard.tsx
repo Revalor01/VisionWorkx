@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { modulesBrowserClient } from "@/lib/modules/supabase-browser";
 import { authErrorMessage, passwordProblem, PASSWORD_MIN } from "@/lib/modules/password";
 
 // Set or change the signed-in owner's password (Supabase Auth keeps it). Used in
 // workspace Settings, on onboarding and on the reset-password page.
 
+const noop = () => () => {};
+
 export default function PasswordCard(props: { title?: string; intro?: string; done?: string; afterSave?: string }) {
+  // False in the server-rendered page, true once this script is running: until
+  // then a click would be silently dropped, so the form stays disabled.
+  const ready = useSyncExternalStore(noop, () => true, () => false);
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,14 +43,14 @@ export default function PasswordCard(props: { title?: string; intro?: string; do
       <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-3 sm:max-w-md">
         <label htmlFor="pw-new" className="block text-sm font-semibold text-gray-700">
           New password <span className="font-normal text-gray-500">(at least {PASSWORD_MIN} characters)</span>
-          <input id="pw-new" type="password" autoComplete="new-password" className={input} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input id="pw-new" type="password" autoComplete="new-password" disabled={!ready} className={input} value={pw} onChange={(e) => setPw(e.target.value)} />
         </label>
         <label htmlFor="pw-confirm" className="block text-sm font-semibold text-gray-700">
           Type it again
-          <input id="pw-confirm" type="password" autoComplete="new-password" className={input} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <input id="pw-confirm" type="password" autoComplete="new-password" disabled={!ready} className={input} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
         <div>
-          <button type="submit" disabled={busy} className="rounded-xl bg-navy-dark px-5 py-2.5 font-semibold text-white hover:bg-navy disabled:opacity-60">
+          <button type="submit" disabled={!ready || busy} className="rounded-xl bg-navy-dark px-5 py-2.5 font-semibold text-white hover:bg-navy disabled:opacity-60">
             {busy ? "Saving…" : "Save password"}
           </button>
         </div>
