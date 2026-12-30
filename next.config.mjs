@@ -10,6 +10,10 @@ const nextConfig = {
   // keeps them un-bundled so `require()` + `__dirname` resolve normally at
   // real runtime instead.
   serverExternalPackages: ["ffmpeg-static", "ffprobe-static"],
+  // The old app builder's sign-up page is closed; new customers start at /start.
+  async redirects() {
+    return [{ source: "/signup", destination: "/start", permanent: false }];
+  },
   // The module embed loader is pasted onto client websites: short cache so
   // fixes reach every site within minutes.
   async headers() {
