@@ -18,13 +18,11 @@ export default async function AdminPage() {
 
   const service = createServiceClient();
 
-  // Leads, partner applications and partner referrals — the only sections
-  // left after the pivot to VisionWorkx Modules (Modules has /admin/modules).
-  const [{ data: leads }, { data: partners }, { data: referrals }] = await Promise.all([
-    service.from("leads").select("*").order("final_score", { ascending: false }).limit(1000),
+  // Business leads live in Revalor Admin (/leads); only partners are left here.
+  const [{ data: partners }, { data: referrals }] = await Promise.all([
     service.from("partner_applications").select("*").order("created_at", { ascending: false }).limit(1000),
     service.from("partner_referrals").select("*").order("created_at", { ascending: false }).limit(1000),
   ]);
 
-  return <LeadsPartnersDashboard initialLeads={leads ?? []} initialPartners={partners ?? []} initialReferrals={referrals ?? []} />;
+  return <LeadsPartnersDashboard initialPartners={partners ?? []} initialReferrals={referrals ?? []} />;
 }
