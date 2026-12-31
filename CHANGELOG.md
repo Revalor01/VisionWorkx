@@ -3,6 +3,7 @@
 Notable changes to VisionWorkx, newest first.
 
 ## Unreleased
+- **Privacy Policy: text messaging.** Says mobile numbers and texting consent aren't sold or shared for marketing, and lists Twilio as the text message provider.
 - **Get listed: client reviews, clearer cancellation line.** Three published 5-star reviews sit with the proof above the plans. The cancellation wording now says 48 hours from signing up and before we build, matching the Terms. The Terms of Service link under the plans is readable on the dark theme.
 - **Get listed: proof and testimonials.** `/hub/get-listed` shows the Chamber membership, the anonymous community directory figures and a bold paid-plan "nothing charged today" line above the plans. A testimonial section is built and stays hidden until a quote is approved (`lib/hub/testimonials.ts`).
 - Revalor Hub: /get-listed starts on the free plan and sends it to the free signup; plan terms show under the prices; free and paid signups save their own consent wording.
