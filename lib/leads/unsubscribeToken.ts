@@ -11,12 +11,19 @@ import { createHmac, timingSafeEqual } from "crypto";
 // still work whenever it's clicked.
 
 const SECRET = process.env.MARKETING_UNSUBSCRIBE_SECRET;
+// Revalor Admin signs the lead emails it sends with this one (it has the same
+// value there). Only used to verify.
+const ADMIN_SECRET = process.env.LEAD_UNSUBSCRIBE_SECRET;
 
 type TokenPayload = { leadId: string };
 
+function hmac(secret: string, body: string): string {
+  return createHmac("sha256", secret).update(body).digest("base64url");
+}
+
 function sign(body: string): string {
   if (!SECRET) throw new Error("MARKETING_UNSUBSCRIBE_SECRET is not configured");
-  return createHmac("sha256", SECRET).update(body).digest("base64url");
+  return hmac(SECRET, body);
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -32,17 +39,10 @@ export function signLeadUnsubscribeToken(payload: TokenPayload): string {
 }
 
 export function verifyLeadUnsubscribeToken(token: string): TokenPayload | null {
-  if (!SECRET) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
-
-  let expectedSig: string;
-  try {
-    expectedSig = sign(body);
-  } catch {
-    return null;
-  }
-  if (!safeEqual(sig, expectedSig)) return null;
+  const signed = [SECRET, ADMIN_SECRET].some((secret) => !!secret && safeEqual(sig, hmac(secret, body)));
+  if (!signed) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as TokenPayload;
