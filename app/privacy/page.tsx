@@ -6,7 +6,7 @@ export const metadata = {
   description: "How VisionWorkx collects, uses, and protects information, including data collected by VisionWorkx Modules forms.",
 };
 
-const LAST_UPDATED = "September 27, 2026";
+const LAST_UPDATED = "December 31, 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -139,6 +139,9 @@ export default function PrivacyPage() {
               <strong>Cloudflare</strong>: cookie-free visitor counts on our public pages;
             </li>
             <li>
+              <strong>Twilio</strong>: text message delivery (only for people who opt in to text messages);
+            </li>
+            <li>
               <strong>Anthropic</strong>: AI model used to generate apps and draft forms from <strong>customer</strong> prompts and business
               details (never visitor submissions).
             </li>
@@ -147,6 +150,12 @@ export default function PrivacyPage() {
             A customer&apos;s webhook, if configured, sends that customer&apos;s submissions to the address the customer chooses. We don&apos;t
             sell personal information or share it for cross-context behavioral advertising. We may disclose information if required by law,
             to protect rights and safety, or as part of a merger, acquisition or sale of assets under confidentiality protections.
+          </p>
+          <p>
+            <strong>Text messaging.</strong> If you opt in to text messages, we use your mobile number to send the messages you agreed
+            to. We do not sell or share mobile numbers or text messaging consent with third parties or affiliates for marketing. Our
+            messaging providers process them only to deliver messages. Message frequency varies. Message and data rates may apply.
+            Reply STOP to opt out or HELP for help.
           </p>
         </Section>
 
