@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, createServiceClient } from "@/lib/supabase";
+import { createServiceClient } from "@/lib/supabase";
+import { isAdminRequest } from "@/lib/social/adminAuth";
 import type { Database, LeadStatus } from "@/lib/database.types";
 
 type LeadUpdate = Database["public"]["Tables"]["leads"]["Update"];
 
-const ADMIN_EMAIL = "sawilliams721@gmail.com";
 const VALID_STATUSES: LeadStatus[] = ["new", "contacted", "responded", "qualified", "converted", "dead"];
 
 export async function POST(req: NextRequest) {
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.email !== ADMIN_EMAIL) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
