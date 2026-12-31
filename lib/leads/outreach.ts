@@ -116,7 +116,10 @@ export async function sendOutreachBatch(
   const { data: leads, error: fetchError } = await service
     .from("leads")
     .select("id, business_name, email, do_not_email")
-    .in("id", leadIds);
+    .in("id", leadIds)
+    // Only leads that passed the live checks (set from Revalor Admin).
+    .not("verified_at", "is", null)
+    .is("quarantined_at", null);
 
   if (fetchError) throw new Error(fetchError.message);
 
