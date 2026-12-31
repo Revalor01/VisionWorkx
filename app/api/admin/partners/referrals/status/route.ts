@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, createServiceClient } from "@/lib/supabase";
+import { createServiceClient } from "@/lib/supabase";
+import { isAdminRequest } from "@/lib/social/adminAuth";
 import { recalculateReferralBonus } from "@/lib/partners/referrals";
 import type { PartnerReferralStatus } from "@/lib/database.types";
 
-const ADMIN_EMAIL = "sawilliams721@gmail.com";
 const VALID_STATUSES: PartnerReferralStatus[] = ["submitted", "contacted", "converted", "declined"];
 
 export async function POST(req: NextRequest) {
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.email !== ADMIN_EMAIL) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

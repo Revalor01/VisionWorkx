@@ -1,21 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, createServiceClient } from "@/lib/supabase";
+import { createServiceClient } from "@/lib/supabase";
+import { ADMIN_EMAIL } from "@/lib/adminSso";
+import { isAdminRequest } from "@/lib/social/adminAuth";
 import { TIER_LABELS } from "@/lib/partners/scoring";
 import { generateAgreementTerms } from "@/lib/partners/agreement";
 import { sendApplicationApprovedEmail, sendApplicationDeniedEmail } from "@/lib/partners/email";
 import type { PartnerStatus, PartnerTier } from "@/lib/database.types";
 
-const ADMIN_EMAIL = "sawilliams721@gmail.com";
 const VALID_DECISIONS: PartnerStatus[] = ["approved", "denied"];
 
 export async function POST(req: NextRequest) {
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.email !== ADMIN_EMAIL) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -52,7 +47,7 @@ export async function POST(req: NextRequest) {
     .update({
       status: decision,
       admin_notes: body.notes ?? null,
-      reviewed_by: user.email,
+      reviewed_by: ADMIN_EMAIL,
       reviewed_at: now,
       updated_at: now,
       ...(agreementTerms ? { agreement_terms: agreementTerms, agreement_generated_at: now } : {}),
